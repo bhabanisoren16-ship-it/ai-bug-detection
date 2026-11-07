@@ -1263,25 +1263,35 @@ body.theme-cyberpunk .agans-section-text {
     max-width: 100vw;
     width: 100%;
     position: relative;
+    -webkit-text-size-adjust: 100%;
   }
 
+  /* ── Header Adjustments (Mobile Only) ── */
   .app-header {
-    padding: 10px 14px;
+    padding: 10px 12px;
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
   }
 
   .brand {
-    gap: 10px;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .brand-icon {
+    font-size: 20px;
   }
 
   .brand-title {
-    font-size: 16px;
+    font-size: 15px;
+    line-height: 1.25;
   }
 
   .brand-subtitle {
     font-size: 10px;
+    line-height: 1.35;
+    word-break: break-word;
   }
 
   .header-badges {
@@ -1290,6 +1300,14 @@ body.theme-cyberpunk .agans-section-text {
     flex-wrap: wrap;
     gap: 6px;
     align-items: center;
+    justify-content: flex-start;
+  }
+
+  #btn-header-rules,
+  #btn-export-sarif {
+    padding: 6px 10px;
+    font-size: 11px;
+    min-height: 32px;
   }
 
   .pill-badge {
@@ -1297,34 +1315,123 @@ body.theme-cyberpunk .agans-section-text {
     padding: 4px 8px;
   }
 
+  /* ── Navigation Tabs (Mobile Only) ── */
   .nav-tabs {
     padding: 0 10px;
     overflow-x: auto;
     white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    display: flex;
+    gap: 4px;
+    border-bottom: 2px solid var(--border-color);
+  }
+
+  .nav-tabs::-webkit-scrollbar {
+    display: none;
   }
 
   .tab-btn {
-    padding: 10px 12px;
+    padding: 10px 14px;
     font-size: 12px;
+    min-height: 42px;
+    flex-shrink: 0;
   }
 
+  /* ── Workspace & Layout (Mobile Only) ── */
   .main-content {
-    padding: 12px 10px 30px;
+    padding: 10px 8px 24px;
   }
 
   .split-view {
     grid-template-columns: 1fr;
-    gap: 16px;
+    gap: 14px;
   }
 
+  .panel-card {
+    border-radius: 8px;
+  }
+
+  .panel-header {
+    padding: 10px 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .panel-title {
+    font-size: 13px;
+    gap: 6px;
+  }
+
+  .panel-actions {
+    width: 100%;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .panel-actions .btn {
+    flex: 1 1 calc(50% - 6px);
+    justify-content: center;
+    font-size: 11px;
+    padding: 6px 8px;
+    min-height: 34px;
+  }
+
+  /* Auto-Fix Header Actions on Right Card */
+  .panel-header > div:has(#btn-autofix-all),
+  .panel-header > div:last-child {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  #btn-autofix-all {
+    width: 100%;
+    justify-content: center;
+    min-height: 34px;
+    font-size: 11.5px;
+  }
+
+  /* ── Editor Container (Mobile Only) ── */
   .editor-wrapper {
-    min-height: 320px;
+    min-height: 280px;
+    max-height: 420px;
+  }
+
+  .line-numbers {
+    width: 40px;
+    min-width: 40px;
+    max-width: 40px;
+    padding: 12px 6px;
+    font-size: 12px !important;
+    line-height: 20px !important;
+  }
+
+  .code-textarea {
+    padding: 12px 10px;
+    font-size: 12px !important;
+    line-height: 20px !important;
+    min-height: 280px;
+    tab-size: 2;
+    -moz-tab-size: 2;
   }
 
   .panel-footer {
+    padding: 10px 12px;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
     align-items: stretch;
+  }
+
+  .panel-footer-hint {
+    font-size: 10.5px;
+    line-height: 1.35;
+    text-align: center;
   }
 
   .panel-footer-actions {
@@ -1333,18 +1440,307 @@ body.theme-cyberpunk .agans-section-text {
     width: 100%;
   }
 
+  .panel-footer-actions .btn-primary {
+    width: 100%;
+    justify-content: center;
+    min-height: 42px;
+    font-size: 13.5px;
+  }
+
+  /* ── Stats Bar (Mobile Only) ── */
   .stats-bar {
     grid-template-columns: repeat(2, 1fr);
-    gap: 10px;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .stat-item {
+    padding: 6px 8px;
+    background: #ffffff;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+  }
+
+  body.theme-cyberpunk .stat-item {
+    background: #080d1e;
+    border-color: rgba(0, 240, 255, 0.2);
+  }
+
+  .stat-label {
+    font-size: 9.5px;
+  }
+
+  .stat-value {
+    font-size: 17px;
+  }
+
+  /* ── Results Container & Diagnostics (Mobile Only) ── */
+  .results-scroll {
+    max-height: 460px;
+    padding: 12px 10px;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+
+  .diag-card {
+    padding: 12px 10px;
+    gap: 8px;
+    border-radius: 8px;
+  }
+
+  .diag-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .diag-title {
+    flex-wrap: wrap;
+    gap: 4px;
+    width: 100%;
+    font-size: 12px;
+  }
+
+  .diag-location {
+    align-self: flex-start;
+    font-size: 10.5px;
+    padding: 2px 6px;
+  }
+
+  .diag-message {
+    font-size: 12px;
+    line-height: 1.45;
+    word-break: break-word;
+  }
+
+  /* Agans Interactive Pill (Mobile Only) */
+  .card-agans-section {
+    width: 100%;
+  }
+
+  .card-agans-pill {
+    max-width: 100%;
+    white-space: normal;
+    padding: 6px 10px;
+    font-size: 11px;
+    border-radius: 6px;
+  }
+
+  .card-agans-pill .pill-title {
+    white-space: normal;
+    flex-wrap: wrap;
+    gap: 4px;
+    word-break: break-word;
+  }
+
+  .card-agans-body {
+    padding: 8px 10px;
+    font-size: 11px;
+    gap: 4px;
+  }
+
+  .agans-mantra-text {
+    font-size: 11.5px;
+    line-height: 1.4;
+  }
+
+  .agans-guidance-text {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  /* Code Overlay & Diffs (Mobile Only) */
+  .code-overlay-block {
+    padding: 8px 10px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .code-overlay-block code {
+    width: 100%;
+    overflow-x: auto;
+    font-size: 11px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .causal-trail {
+    padding: 6px 8px;
+    font-size: 10.5px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .diff-box {
+    margin-top: 6px;
+    border-radius: 6px;
+  }
+
+  .diff-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .diff-header .btn-verify-fix {
+    width: 100%;
+    justify-content: center;
+    min-height: 34px;
+    font-size: 11.5px;
+  }
+
+  .diff-body {
+    padding: 6px 8px;
+    font-size: 11px;
+    line-height: 18px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Circuit Probe (Mobile Only) */
+  .probe-card {
+    padding: 10px;
   }
 
   .probe-grid {
     grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .probe-item {
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+
+  .probe-value {
+    font-size: 10.5px;
+    word-break: break-all;
+  }
+
+  /* ── Rules Modal Dialog (Mobile Only) ── */
+  .modal-backdrop {
+    padding: 8px;
+  }
+
+  .modal-dialog-xl {
+    max-height: 94vh;
+    width: 100%;
+    border-radius: 12px;
+  }
+
+  .modal-header {
+    padding: 10px 14px;
+    gap: 8px;
+  }
+
+  .modal-title {
+    font-size: 14px;
+    line-height: 1.3;
+  }
+
+  .modal-subtitle {
+    font-size: 10.5px;
+    line-height: 1.3;
+  }
+
+  .modal-body {
+    padding: 12px 10px;
+  }
+
+  .agans-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .agans-card {
+    padding: 12px 10px;
+  }
+
+  .agans-card-title {
+    font-size: 13px;
+  }
+
+  .agans-mantra {
+    font-size: 11.5px;
+    line-height: 1.4;
+  }
+
+  .agans-section-text {
+    font-size: 11px;
+    line-height: 1.4;
   }
 
   .catalog-table {
     display: block;
     overflow-x: auto;
+    width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .catalog-table th,
+  .catalog-table td {
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+
+  .modal-footer {
+    padding: 10px 14px;
+  }
+
+  .modal-footer .btn {
+    width: 100%;
+    justify-content: center;
+    min-height: 38px;
+  }
+}
+
+/* ── Extra-Compact Mobile Screens (@media max-width: 480px) ── */
+@media (max-width: 480px) {
+  .app-header {
+    padding: 8px 10px;
+  }
+
+  .brand-title {
+    font-size: 14px;
+  }
+
+  .header-badges {
+    gap: 4px;
+  }
+
+  #btn-header-rules,
+  #btn-export-sarif {
+    flex: 1 1 auto;
+    text-align: center;
+    justify-content: center;
+  }
+
+  .editor-wrapper {
+    min-height: 250px;
+  }
+
+  .line-numbers {
+    width: 36px;
+    min-width: 36px;
+    max-width: 36px;
+    padding: 10px 4px;
+    font-size: 11.5px !important;
+  }
+
+  .code-textarea {
+    padding: 10px 8px;
+    font-size: 11.5px !important;
+    min-height: 250px;
+  }
+
+  .stats-bar {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .stat-value {
+    font-size: 15px;
   }
 }
 
