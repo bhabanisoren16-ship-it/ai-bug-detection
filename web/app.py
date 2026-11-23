@@ -355,7 +355,7 @@ def _analyze_phase1_code(source_code: str, language: str) -> List[BugDiagnostic]
             if alloc_kw in stripped:
                 parts = stripped.split("=")
                 if len(parts) >= 2:
-                    var = parts[0].strip()
+                    var = parts[0].strip().split()[-1].lstrip("*")
                     allocated_vars[var] = line_num
 
         # Detect free
@@ -369,69 +369,72 @@ def _analyze_phase1_code(source_code: str, language: str) -> List[BugDiagnostic]
                     freed_vars[freed_var] = line_num
 
         # Check for use-after-free
-        for freed_var, freed_line in list(freed_vars.items()):
-            if (freed_var in stripped
-                    and line_num > freed_line
-                    and not any(kw in stripped for kw in ["free(", "free_buf(", "delete ", "="])):
-                # Guard check: check if null-guarded in current line or immediate block
-                is_guarded = any(
-                    g in stripped or (line_idx > 0 and g in lines[line_idx - 1]) or (line_idx > 1 and g in lines[line_idx - 2])
-                    for g in [f"if {freed_var} is not None", f"if ({freed_var} != NULL)", f"if ({freed_var} != 0)", f"if {freed_var}:"]
-                )
-                if is_guarded:
-                    continue
-
-                s_rule = severity_from_rule("CRITICAL")
-                s_ochiai = ochiai_suspiciousness(n_ef=8, n_ep=1, n_nf=2)
-                p_gnn = 0.92
-                r_total = hybrid_priority_score(s_rule, s_ochiai, p_gnn)
-
-                # Generate clean single-line target patch
-                if "c" in language.lower() or "#include" in source_code:
-                    diff_patch = (
-                        f"- {stripped}\n"
-                        f"+ if ({freed_var} != NULL) {{ {stripped} }}  // Guarded against use-after-free"
+        if not (stripped.startswith("#") or stripped.startswith("//") or stripped.startswith("/*") or stripped.startswith("*")):
+            for freed_var, freed_line in list(freed_vars.items()):
+                is_reassign = bool(re.match(r'^\s*' + re.escape(freed_var) + r'\s*=', stripped))
+                if (re.search(r'\b' + re.escape(freed_var) + r'\b', stripped)
+                        and line_num > freed_line
+                        and not is_reassign
+                        and not any(kw in stripped for kw in ["free(", "free_buf(", "delete "])):
+                    # Guard check: check if null-guarded in current line or immediate block
+                    is_guarded = any(
+                        g in stripped or (line_idx > 0 and g in lines[line_idx - 1]) or (line_idx > 1 and g in lines[line_idx - 2])
+                        for g in [f"if {freed_var} is not None", f"if ({freed_var} != NULL)", f"if ({freed_var} != 0)", f"if {freed_var}:"]
                     )
-                else:
-                    diff_patch = (
-                        f"- {stripped}\n"
-                        f"+ if {freed_var} is not None:\n"
-                        f"+     {stripped}  # Guarded against use-after-free"
-                    )
+                    if is_guarded:
+                        continue
 
-                diag = BugDiagnostic(
-                    phase="PHASE_1_CODE",
-                    rule_id="CODE-MEM-001",
-                    severity="CRITICAL",
-                    message=(
-                        f"Use-after-free: '{freed_var}' was freed at line "
-                        f"{freed_line} but used again at line {line_num}."
-                    ),
-                    scores={
-                        "S_rule": round(s_rule, 4),
-                        "S_ochiai": round(s_ochiai, 4),
-                        "P_gnn": round(p_gnn, 4),
-                        "R_total": round(r_total, 4),
-                    },
-                    code_span=CodeSpan(
-                        file=filename,
-                        start_line=line_num,
-                        start_col=stripped.index(freed_var) if freed_var in stripped else 0,
-                        end_line=line_num,
-                        end_col=(stripped.index(freed_var) + len(freed_var)) if freed_var in stripped else len(stripped),
-                    ),
-                    causal_trace=[
-                        CausalStep(1, f"Buffer allocated", file=filename, line=allocated_vars.get(freed_var, freed_line - 2)),
-                        CausalStep(2, f"Buffer freed at line {freed_line}", file=filename, line=freed_line),
-                        CausalStep(3, f"Dangling pointer '{freed_var}' dereferenced", file=filename, line=line_num),
-                    ],
-                    auto_remediation=AutoRemediation(
-                        summary=f"Guard '{freed_var}' access with null-check before dereference.",
-                        unified_diff=diff_patch,
-                        replacement_code_or_netlist=f"if {freed_var} is not None:\n    {stripped}",
-                    ),
-                )
-                diagnostics.append(diag)
+                    s_rule = severity_from_rule("CRITICAL")
+                    s_ochiai = ochiai_suspiciousness(n_ef=8, n_ep=1, n_nf=2)
+                    p_gnn = 0.92
+                    r_total = hybrid_priority_score(s_rule, s_ochiai, p_gnn)
+
+                    # Generate clean single-line target patch
+                    if "c" in language.lower() or "#include" in source_code:
+                        diff_patch = (
+                            f"- {stripped}\n"
+                            f"+ if ({freed_var} != NULL) {{ {stripped} }}  // Guarded against use-after-free"
+                        )
+                    else:
+                        diff_patch = (
+                            f"- {stripped}\n"
+                            f"+ if {freed_var} is not None:\n"
+                            f"+     {stripped}  # Guarded against use-after-free"
+                        )
+
+                    diag = BugDiagnostic(
+                        phase="PHASE_1_CODE",
+                        rule_id="CODE-MEM-001",
+                        severity="CRITICAL",
+                        message=(
+                            f"Use-after-free: '{freed_var}' was freed at line "
+                            f"{freed_line} but used again at line {line_num}."
+                        ),
+                        scores={
+                            "S_rule": round(s_rule, 4),
+                            "S_ochiai": round(s_ochiai, 4),
+                            "P_gnn": round(p_gnn, 4),
+                            "R_total": round(r_total, 4),
+                        },
+                        code_span=CodeSpan(
+                            file=filename,
+                            start_line=line_num,
+                            start_col=stripped.index(freed_var) if freed_var in stripped else 0,
+                            end_line=line_num,
+                            end_col=(stripped.index(freed_var) + len(freed_var)) if freed_var in stripped else len(stripped),
+                        ),
+                        causal_trace=[
+                            CausalStep(1, f"Buffer allocated", file=filename, line=allocated_vars.get(freed_var, freed_line - 2)),
+                            CausalStep(2, f"Buffer freed at line {freed_line}", file=filename, line=freed_line),
+                            CausalStep(3, f"Dangling pointer '{freed_var}' dereferenced", file=filename, line=line_num),
+                        ],
+                        auto_remediation=AutoRemediation(
+                            summary=f"Guard '{freed_var}' access with null-check before dereference.",
+                            unified_diff=diff_patch,
+                            replacement_code_or_netlist=f"if {freed_var} is not None:\n    {stripped}",
+                        ),
+                    )
+                    diagnostics.append(diag)
 
         # ── CODE-MEM-002: Out-of-Bounds Buffer Write / Off-By-One ─────────
         has_oob_pattern = any(pat in stripped for pat in ["[i+1]", "[i + 1]", "[idx+1]", "[index+1]"]) or "<= 10" in stripped
@@ -484,17 +487,17 @@ def _analyze_phase1_code(source_code: str, language: str) -> List[BugDiagnostic]
             diagnostics.append(diag)
 
         # ── CODE-NUM-003: Division by Zero ────────────────────────────────
-        if "= 0" in stripped and "/" not in stripped and not stripped.startswith("#"):
+        if "= 0" in stripped and "/" not in stripped and not (stripped.startswith("#") or stripped.startswith("//") or stripped.startswith("/*")):
             parts = stripped.split("=")
             if len(parts) >= 2:
-                var_name = parts[0].strip()
-                val = parts[1].strip().rstrip(";")
+                var_name = parts[0].strip().split()[-1].lstrip("*")
+                val = parts[1].strip().rstrip(";").strip()
                 if val == "0":
                     divisor_zero_vars[var_name] = line_num
 
-        if "/" in stripped and "//" not in stripped and "/*" not in stripped and not stripped.startswith("#"):
+        if "/" in stripped and "//" not in stripped and "/*" not in stripped and not (stripped.startswith("#") or stripped.startswith("//")):
             for zero_var, zero_line in divisor_zero_vars.items():
-                if f"/ {zero_var}" in stripped or f"/{zero_var}" in stripped:
+                if re.search(r'/\s*' + re.escape(zero_var) + r'\b', stripped):
                     # Check if guarded by ternary or if condition
                     is_div_guarded = any(
                         g in stripped or (line_idx > 0 and g in lines[line_idx - 1])
@@ -1869,6 +1872,7 @@ def verify_fix():
             patched_source=patched_source,
             target_rule_id=target_rule_id,
             analyzer_callable=analyzer_callable,
+            language=language,
         )
         result["patched_source"] = patched_source
         result["is_fixed"] = result.get("verified", False)

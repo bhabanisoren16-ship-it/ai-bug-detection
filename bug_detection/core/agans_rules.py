@@ -768,6 +768,7 @@ class AgansClosedLoopVerifier:
         patched_source: str,
         target_rule_id: str,
         analyzer_callable: Any,
+        language: str = "python",
     ) -> Dict[str, Any]:
         """
         Verify that applying the patch resolves the targeted bug under Rule 9.
@@ -777,6 +778,7 @@ class AgansClosedLoopVerifier:
             patched_source: The proposed remediated source code.
             target_rule_id: The specific rule ID expected to be resolved (e.g. CODE-MEM-001).
             analyzer_callable: Function that accepts source code and returns diagnostic dicts.
+            language: Programming language ("python", "c", "cpp").
 
         Returns:
             Dictionary certifying verification status under Agans Rule 9.
@@ -788,16 +790,43 @@ class AgansClosedLoopVerifier:
         # Step 2: Syntax sanity check on patched code (Rule 7 + Rule 1)
         syntax_ok = True
         syntax_error = ""
-        try:
-            ast.parse(patched_source)
-        except SyntaxError as e:
-            syntax_ok = False
-            syntax_error = f"SyntaxError at line {e.lineno}: {e.msg}"
+        is_c = (
+            language.lower() in ("c", "cpp", "h")
+            or "#include" in original_source
+            or "#include" in patched_source
+        )
+
+        if is_c:
+            brace_balance = 0
+            paren_balance = 0
+            for char in patched_source:
+                if char == '{':
+                    brace_balance += 1
+                elif char == '}':
+                    brace_balance -= 1
+                elif char == '(':
+                    paren_balance += 1
+                elif char == ')':
+                    paren_balance -= 1
+                if brace_balance < 0 or paren_balance < 0:
+                    syntax_ok = False
+                    syntax_error = "Unmatched closing brace '}' or parenthesis ')'"
+                    break
+            if syntax_ok and (brace_balance != 0 or paren_balance != 0):
+                syntax_ok = False
+                syntax_error = f"Unbalanced braces (diff={brace_balance}) or parentheses (diff={paren_balance})"
+        else:
+            try:
+                ast.parse(patched_source)
+            except SyntaxError as e:
+                syntax_ok = False
+                syntax_error = f"SyntaxError at line {e.lineno}: {e.msg}"
 
         if not syntax_ok:
             return {
                 "agans_rule": AgansRuleId.RULE_9_NOT_FIXED_AINT_FIXED.value,
                 "verified": False,
+                "is_fixed": False,
                 "status": "REGRESSION_SYNTAX_ERROR",
                 "message": f"Rule 9 Failed: Proposed patch introduced syntax error: {syntax_error}",
                 "target_rule_id": target_rule_id,
