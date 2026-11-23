@@ -111,7 +111,15 @@ function initTabs() {
             tab.classList.add("active");
             const targetId = tab.getAttribute("data-tab");
             const targetPanel = document.getElementById(targetId);
-            if (targetPanel) targetPanel.classList.add("active");
+            if (targetPanel) {
+                targetPanel.classList.add("active");
+                if (targetId === "tab-phase2") {
+                    const resBox = document.getElementById("circuit-results");
+                    if (resBox && resBox.querySelector(".empty-state")) {
+                        runCircuitAnalysis();
+                    }
+                }
+            }
         });
     });
 }
@@ -457,9 +465,16 @@ function loadSampleCode(type) {
         for (let i = 1; i <= lines; i++) numbers += i + "\n";
         gutter.textContent = numbers;
     }
+
+    const btnPy = document.getElementById("btn-sample-py");
+    const btnC = document.getElementById("btn-sample-c");
+    if (btnPy) btnPy.classList.toggle("active-sample", type === "python");
+    if (btnC) btnC.classList.toggle("active-sample", type === "c");
+
+    runCodeAnalysis();
 }
 
-function loadSampleNetlist(netlistObj) {
+function loadSampleNetlist(netlistObj, sampleKey = "alu") {
     const editor = document.getElementById("netlist-editor");
     const gutter = document.getElementById("netlist-gutter");
     if (!editor) return;
@@ -472,6 +487,16 @@ function loadSampleNetlist(netlistObj) {
         for (let i = 1; i <= lines; i++) numbers += i + "\n";
         gutter.textContent = numbers;
     }
+
+    const btnAlu = document.getElementById("btn-sample-alu");
+    const btnLoop = document.getElementById("btn-sample-loop");
+    const btnSpice = document.getElementById("btn-sample-spice");
+    if (btnAlu) btnAlu.classList.toggle("active-sample", sampleKey === "alu");
+    if (btnLoop) btnLoop.classList.toggle("active-sample", sampleKey === "loop");
+    if (btnSpice) btnSpice.classList.toggle("active-sample", sampleKey === "spice");
+
+    // Automatically trigger circuit analysis for instant live feedback!
+    runCircuitAnalysis();
 }
 
 function initSampleButtons() {
@@ -485,11 +510,11 @@ function initSampleButtons() {
 
     if (btnPython) btnPython.addEventListener("click", () => loadSampleCode("python"));
     if (btnC) btnC.addEventListener("click", () => loadSampleCode("c"));
-    if (btnNetlist) btnNetlist.addEventListener("click", () => loadSampleNetlist(SAMPLE_NETLIST_ALU));
+    if (btnNetlist) btnNetlist.addEventListener("click", () => loadSampleNetlist(SAMPLE_NETLIST_ALU, "alu"));
 
-    if (btnSampleAlu) btnSampleAlu.addEventListener("click", () => loadSampleNetlist(SAMPLE_NETLIST_ALU));
-    if (btnSampleLoop) btnSampleLoop.addEventListener("click", () => loadSampleNetlist(SAMPLE_NETLIST_LOOP));
-    if (btnSampleSpice) btnSampleSpice.addEventListener("click", () => loadSampleNetlist(SAMPLE_NETLIST_SPICE));
+    if (btnSampleAlu) btnSampleAlu.addEventListener("click", () => loadSampleNetlist(SAMPLE_NETLIST_ALU, "alu"));
+    if (btnSampleLoop) btnSampleLoop.addEventListener("click", () => loadSampleNetlist(SAMPLE_NETLIST_LOOP, "loop"));
+    if (btnSampleSpice) btnSampleSpice.addEventListener("click", () => loadSampleNetlist(SAMPLE_NETLIST_SPICE, "spice"));
 
     const btnAnalyzeCode = document.getElementById("btn-analyze-code");
     if (btnAnalyzeCode) btnAnalyzeCode.addEventListener("click", runCodeAnalysis);

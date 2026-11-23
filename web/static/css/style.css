@@ -573,6 +573,43 @@ body.theme-cyberpunk .badge-security {
   color: var(--color-cobalt);
 }
 
+.btn-secondary.active-sample {
+  background: #eff6ff !important;
+  color: var(--color-cobalt, #1558c9) !important;
+  border-color: var(--color-cobalt, #1558c9) !important;
+  font-weight: 700 !important;
+  box-shadow: 0 1px 3px rgba(21, 88, 201, 0.2) !important;
+}
+
+.sample-btn-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.sample-btn-group::-webkit-scrollbar {
+  display: none;
+}
+
+.sample-pill {
+  white-space: nowrap !important;
+  font-size: 11px !important;
+  padding: 4px 9px !important;
+  font-weight: 600;
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+
+body.theme-cyberpunk .btn-secondary.active-sample {
+  background: rgba(0, 240, 255, 0.22) !important;
+  color: #00f0ff !important;
+  border-color: #00f0ff !important;
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.35) !important;
+}
+
 /* ── Summary Stats Bar ───────────────────────────────────────────────────── */
 .stats-bar {
   display: grid;

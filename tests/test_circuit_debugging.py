@@ -137,6 +137,19 @@ class TestCircuitDebugging(unittest.TestCase):
         diags_after_loop = _analyze_phase2_circuit(fixed_loop)
         self.assertEqual(len(diags_after_loop), 0)
 
+    def test_api_analyze_circuit_all_samples(self):
+        """Test POST /api/analyze/circuit succeeds on ALU, Loop, and SPICE netlists."""
+        for nl in [self.netlist_alu, self.netlist_loop, self.netlist_spice]:
+            res = self.app.post(
+                "/api/analyze/circuit",
+                json={"netlist": nl},
+                content_type="application/json"
+            )
+            self.assertEqual(res.status_code, 200)
+            data = res.get_json()
+            self.assertIn("highlights", data)
+            self.assertGreater(len(data["highlights"]), 0)
+
     def test_api_autofix_circuit_endpoint(self):
         """Test POST /api/autofix-circuit returns clean remediated netlist."""
         res = self.app.post(

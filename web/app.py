@@ -1600,8 +1600,8 @@ def analyze_circuit():
         data = request.get_json(force=True, silent=True) or {}
         netlist = data.get("netlist") if ("netlist" in data and isinstance(data["netlist"], dict)) else data
 
-        if not netlist or not netlist.get("gates"):
-            return jsonify({"error": "Invalid or empty netlist JSON."}), 400
+        if not netlist or not (netlist.get("gates") or netlist.get("nets") or netlist.get("timing_paths") or netlist.get("power_nodes")):
+            return jsonify({"error": "Invalid or empty netlist JSON. Must include gates, nets, timing_paths, or power_nodes."}), 400
 
         diagnostics = _analyze_phase2_circuit(netlist)
 

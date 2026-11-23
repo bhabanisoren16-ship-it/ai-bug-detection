@@ -11,7 +11,7 @@
     <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex, notranslate">
     <meta name="google" content="notranslate, nopagereadaloud">
     <title>AI Bug Detection &amp; Highlighting System</title>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.0">
+    <link rel="stylesheet" href="/static/css/style.css?v=19.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -140,12 +140,12 @@
                 <div class="panel-card">
                     <div class="panel-header">
                         <div class="panel-title">
-                            <span>📐</span> Circuit &amp; Hardware Netlist Console
+                            <span>📐</span> Netlist Console
                         </div>
-                        <div class="panel-actions" style="display: flex; gap: 6px; flex-wrap: wrap;">
-                            <button id="btn-sample-alu" class="btn btn-secondary btn-sm" title="Load ALU Pipeline with Setup Slack &amp; CDC Crossing">ALU Pipeline (STA/CDC)</button>
-                            <button id="btn-sample-loop" class="btn btn-secondary btn-sm" title="Load Sequential Logic with Feedback Loop &amp; Floating Net">Sequential Loop (ERC)</button>
-                            <button id="btn-sample-spice" class="btn btn-secondary btn-sm" title="Load SPICE IR-Drop &amp; Hardware Trojan Test Port">SPICE Power &amp; Security</button>
+                        <div class="panel-actions sample-btn-group">
+                            <button id="btn-sample-alu" class="btn btn-secondary btn-sm sample-pill active-sample" title="Load ALU Pipeline (STA Slack Violation &amp; Asynchronous CDC Crossing)">ALU (STA/CDC)</button>
+                            <button id="btn-sample-loop" class="btn btn-secondary btn-sm sample-pill" title="Load Sequential Logic (Combinational Feedback Loop &amp; Floating Net ERC)">Loop (ERC)</button>
+                            <button id="btn-sample-spice" class="btn btn-secondary btn-sm sample-pill" title="Load SPICE Power IR-Drop Voltage Droop &amp; Hardware Trojan Test Port">SPICE &amp; Security</button>
                         </div>
             
                     </div>
@@ -296,6 +296,6 @@
         </div>
     </div>
 
-    <script src="/static/js/app.js?v=18.0"></script>
+    <script src="/static/js/app.js?v=19.0"></script>
 </body>
 </html>
