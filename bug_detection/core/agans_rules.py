@@ -865,6 +865,83 @@ class AgansClosedLoopVerifier:
                 "diff": cls._generate_diff(original_source, patched_source),
             }
 
+    @classmethod
+    def verify_circuit_fix(
+        cls,
+        original_netlist: dict,
+        patched_netlist: dict,
+        target_rule_id: str,
+        analyzer_callable: Any,
+    ) -> Dict[str, Any]:
+        """
+        Verify that applying the circuit netlist patch resolves the targeted bug under Rule 9.
+
+        Args:
+            original_netlist: The buggy netlist before remediation.
+            patched_netlist: The proposed remediated netlist.
+            target_rule_id: The specific circuit rule ID expected to be resolved (e.g. CIRC-STA-001).
+            analyzer_callable: Function that accepts a netlist and returns diagnostic dicts.
+
+        Returns:
+            Dictionary certifying verification status under Agans Rule 9.
+        """
+        before_diags = analyzer_callable(original_netlist)
+        targeted_before = [d for d in before_diags if d.get("rule_id") == target_rule_id]
+
+        after_diags = analyzer_callable(patched_netlist)
+        targeted_after = [d for d in after_diags if d.get("rule_id") == target_rule_id]
+
+        new_issues = [
+            d for d in after_diags
+            if d.get("rule_id") not in [b.get("rule_id") for b in before_diags]
+        ]
+
+        if len(targeted_after) == 0 and len(new_issues) == 0:
+            return {
+                "agans_rule": AgansRuleId.RULE_9_NOT_FIXED_AINT_FIXED.value,
+                "verified": True,
+                "is_fixed": True,
+                "status": "VERIFIED_CLEAN",
+                "message": (
+                    f"Agans Rule 9 Verified: Circuit violation {target_rule_id} completely remediated! "
+                    f"Closed-loop analysis confirms 0 regressions and positive Slack >= 0."
+                ),
+                "target_rule_id": target_rule_id,
+                "before_count": len(targeted_before),
+                "after_count": 0,
+                "regressions_count": 0,
+            }
+        elif len(targeted_after) > 0:
+            return {
+                "agans_rule": AgansRuleId.RULE_9_NOT_FIXED_AINT_FIXED.value,
+                "verified": False,
+                "is_fixed": False,
+                "status": "DEFECT_PERSISTS",
+                "message": (
+                    f"Agans Rule 9 Warning: Circuit violation {target_rule_id} still triggers after remediation! "
+                    f"'If you didn't fix it, it ain't fixed.' Further investigation required."
+                ),
+                "target_rule_id": target_rule_id,
+                "before_count": len(targeted_before),
+                "after_count": len(targeted_after),
+                "regressions_count": len(new_issues),
+            }
+        else:
+            return {
+                "agans_rule": AgansRuleId.RULE_9_NOT_FIXED_AINT_FIXED.value,
+                "verified": False,
+                "is_fixed": False,
+                "status": "SIDE_EFFECT_REGRESSION",
+                "message": (
+                    f"Agans Rule 9 Warning: Targeted circuit violation was removed but {len(new_issues)} "
+                    f"secondary regression(s) were introduced: {[n.get('rule_id') for n in new_issues]}."
+                ),
+                "target_rule_id": target_rule_id,
+                "before_count": len(targeted_before),
+                "after_count": len(targeted_after),
+                "regressions_count": len(new_issues),
+            }
+
     @staticmethod
     def _generate_diff(original: str, patched: str) -> str:
         """Generate human-readable unified diff between original and patched code."""

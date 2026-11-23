@@ -11,7 +11,7 @@
     <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex, notranslate">
     <meta name="google" content="notranslate, nopagereadaloud">
     <title>AI Bug Detection &amp; Highlighting System</title>
-    <link rel="stylesheet" href="/static/css/style.css?v=17.0">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -47,7 +47,7 @@
             <span class="tab-icon">💻</span> Phase 1: Software Code Debugging
         </button>
         <button class="tab-btn" data-tab="tab-phase2">
-            <span class="tab-icon">🔌</span> Phase 2: Hardware Netlist Debugging
+            <span class="tab-icon">🔌</span> Phase 2: Hardware &amp; Circuit Debugging
         </button>
     </nav>
 
@@ -140,10 +140,12 @@
                 <div class="panel-card">
                     <div class="panel-header">
                         <div class="panel-title">
-                            <span>📐</span> Elaborated Circuit Netlist (JSON)
+                            <span>📐</span> Circuit &amp; Hardware Netlist Console
                         </div>
-                        <div class="panel-actions">
-                            <button id="btn-sample-netlist" class="btn btn-secondary btn-sm">Load Sample Netlist</button>
+                        <div class="panel-actions" style="display: flex; gap: 6px; flex-wrap: wrap;">
+                            <button id="btn-sample-alu" class="btn btn-secondary btn-sm" title="Load ALU Pipeline with Setup Slack &amp; CDC Crossing">ALU Pipeline (STA/CDC)</button>
+                            <button id="btn-sample-loop" class="btn btn-secondary btn-sm" title="Load Sequential Logic with Feedback Loop &amp; Floating Net">Sequential Loop (ERC)</button>
+                            <button id="btn-sample-spice" class="btn btn-secondary btn-sm" title="Load SPICE IR-Drop &amp; Hardware Trojan Test Port">SPICE Power &amp; Security</button>
                         </div>
             
                     </div>
@@ -169,7 +171,12 @@
                         <div class="panel-title">
                             <span>🔬</span> 4-View Synchronized Cross-Probe
                         </div>
-                        <span style="font-size: 11px; color: var(--text-dim); text-transform: uppercase; font-weight: 600;">RTL + Schematic + VCD + GDSII</span>
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <button id="btn-autofix-circuit" class="btn btn-primary btn-sm" style="background: #15803d; border-color: #166534; font-size: 11px; padding: 4px 10px;">
+                                <span>⚡</span> Auto-Remediate Circuit
+                            </button>
+                            <span style="font-size: 11px; color: var(--text-dim); text-transform: uppercase; font-weight: 600;">RTL + Schematic + VCD + GDSII</span>
+                        </div>
                     </div>
 
                     <!-- Summary Stats Bar -->
@@ -289,6 +296,6 @@
         </div>
     </div>
 
-    <script src="/static/js/app.js?v=17.0"></script>
+    <script src="/static/js/app.js?v=18.0"></script>
 </body>
 </html>
