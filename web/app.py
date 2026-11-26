@@ -2191,7 +2191,7 @@ def export_audit_report():
             "",
             "## 2. Ranked Defect Diagnostic Catalog",
             "",
-            "| # | Rule ID | Category | Severity | Location | Priority ($R_{total}$) | Agans Maxim |",
+            "| # | Rule ID | Category | Severity | Location | Priority (R-Total) | Agans Maxim |",
             "| :-: | :--- | :--- | :--- | :--- | :-: | :--- |",
         ]
 
