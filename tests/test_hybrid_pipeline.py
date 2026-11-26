@@ -139,6 +139,18 @@ class TestHybridPipeline(unittest.TestCase):
         self.assertIn("quality_gate", data)
         self.assertEqual(data["quality_gate"]["merge_status"], "BLOCKED")
 
+    def test_api_benchmark_efficiency_endpoint(self):
+        """Test POST /api/benchmark/efficiency returns live empirical metrics."""
+        res = self.client.post("/api/benchmark/efficiency")
+        self.assertEqual(res.status_code, 200)
+        data = res.get_json()
+        self.assertTrue(data["success"])
+        self.assertEqual(data["status"], "PASS")
+        self.assertIn("metrics", data)
+        self.assertIn("sla_checks", data)
+        self.assertLess(data["metrics"]["micro_latency_ms"], 10.0)
+        self.assertGreater(data["metrics"]["throughput_lines_per_sec"], 2000)
+
 
 if __name__ == "__main__":
     unittest.main()
