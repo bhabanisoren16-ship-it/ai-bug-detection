@@ -1,42 +1,27 @@
 /**
- * AI Bug Detection & Highlighting System — Client Application v21.0
+ * AI Bug Detection & Highlighting System — Client Application
  * Dual-Phase Automated Defect Localization & Multi-Layer Visual Highlighting
- * Phase 3: AI Code Review · Session History · Real-time Analysis · Keyboard Shortcuts
  */
 
-// ── Global Session State ─────────────────────────────────────────────────────
-const SESSION = {
-    history: [],         // Array of {id, timestamp, phase, code, language, bugs, summary}
-    selectedSnapshotId: null,
-    realtimeEnabled: false,
-    realtimeTimer: null,
-    currentTheme: 'theme-light',
-};
-
 document.addEventListener("DOMContentLoaded", () => {
-    initThemeToggle();
+    initThemeSelector();
     initTabs();
     initLineNumbers();
     initSampleButtons();
     initCatalogToggle();
     initAgansToggle();
     initRulesModal();
+    initCfgModal();
+    initPreflightModal();
+    initShortcutsModal();
+    initExportDropdown();
+    initFileUploads();
+    initDiagFilters();
+    initGlobalShortcuts();
     loadCatalogRules();
     loadAgansRules();
 
-    // Advanced features
-    initKeyboardShortcuts();
-    initRealtimeToggle();
-    initCharCounter();
-    initSeverityFilter();
-    initResultSearch();
-    initClearEditor();
-    initCopyButtons();
-    initPhase3();
-    initHistory();
-    initExportHistory();
-
-    // Default sample load
+    // Default sample load: Python defect sample
     loadSampleCode("python");
     loadSampleNetlist();
 });
@@ -96,31 +81,22 @@ function toggleCardRule(pillElement) {
 }
 window.toggleCardRule = toggleCardRule;
 
-// ── Theme Toggle (Moon/Sun icon button) ─────────────────────────────────────
-function initThemeToggle() {
-    const btn = document.getElementById("btn-toggle-theme");
-    const icon = document.getElementById("theme-icon");
-
-    // Restore from localStorage
-    const saved = localStorage.getItem("bug_detector_theme") || "theme-light";
-    SESSION.currentTheme = saved;
-    applyTheme(saved);
-    if (icon) icon.textContent = saved === "theme-cyberpunk" ? "☀️" : "🌙";
-
-    if (btn) {
-        btn.addEventListener("click", () => {
-            const newTheme = SESSION.currentTheme === "theme-light" ? "theme-cyberpunk" : "theme-light";
-            SESSION.currentTheme = newTheme;
-            applyTheme(newTheme);
-            localStorage.setItem("bug_detector_theme", newTheme);
-            if (icon) icon.textContent = newTheme === "theme-cyberpunk" ? "☀️" : "🌙";
-            showToast(newTheme === "theme-cyberpunk" ? "🌃 Cyberpunk theme activated" : "☀️ Light theme activated", "info");
+// ── Theme Selector ──────────────────────────────────────────────────────────
+function initThemeSelector() {
+    const select = document.getElementById("theme-select");
+    
+    // Set clean white theme active
+    localStorage.setItem("bug_detector_theme", "theme-light");
+    applyTheme("theme-light");
+    if (select) {
+        select.value = "theme-light";
+        select.addEventListener("change", (e) => {
+            const theme = e.target.value;
+            applyTheme(theme);
+            localStorage.setItem("bug_detector_theme", theme);
         });
     }
 }
-
-// Legacy compatibility
-function initThemeSelector() { initThemeToggle(); }
 
 function applyTheme(themeName) {
     document.body.classList.remove("theme-cyberpunk", "theme-light");
@@ -582,13 +558,10 @@ async function runCodeAnalysis() {
     `;
 
     try {
-        const langSel = document.getElementById("language-selector");
-        const language = (langSel && langSel.value !== "auto") ? langSel.value : (sourceCode.includes("#include") ? "c" : "python");
-
         const payload = {
             source_code: sourceCode,
-            filename: `source.${language === "c" ? "c" : (language === "javascript" ? "js" : "py")}`,
-            language
+            filename: "source.py",
+            language: sourceCode.includes("#include") ? "c" : "python"
         };
 
         const res = await fetch("/api/analyze/code", {
@@ -600,12 +573,6 @@ async function runCodeAnalysis() {
         if (!res.ok) throw new Error(`HTTP Error ${res.status}`);
         const data = await res.json();
         renderCodeResults(data, sourceCode);
-
-        // Save to session history
-        const highlights = data.highlights || [];
-        if (window.saveToHistory) window.saveToHistory("phase1", sourceCode, language, highlights, `${highlights.length} bug(s) detected`);
-        if (highlights.length > 0) showToast(`⚡ ${highlights.length} bug(s) detected`, highlights.some(h => (h.severity||"").toUpperCase() === "CRITICAL") ? "error" : "warn");
-        else showToast("✅ No bugs detected — code is clean!", "success");
     } catch (err) {
         resultsContainer.innerHTML = `
             <div class="empty-state" style="border-color: var(--color-critical);">
@@ -613,16 +580,17 @@ async function runCodeAnalysis() {
                 <p><strong>Analysis Error:</strong><br>${escapeHtml(err.message)}</p>
             </div>
         `;
-        showToast("Analysis failed: " + err.message, "error");
     } finally {
         btn.disabled = false;
-        btn.innerHTML = '<span>⚡</span> Run Bug Detection <kbd class="btn-kbd">Ctrl+↵</kbd>';
+        btn.innerHTML = '<span>⚡</span> Run Bug Detection';
     }
 }
 
 // ── Render Phase 1 Code Results ─────────────────────────────────────────────
 function renderCodeResults(data, sourceCode) {
-    const resultsContainer = document.getElementById("code-results");
+    window.currentPhase1Data = data;
+    window.currentSourceCode = sourceCode;
+
     const countTotal = document.getElementById("stat-code-total");
     const countCrit = document.getElementById("stat-code-crit");
     const countWarn = document.getElementById("stat-code-warn");
@@ -637,9 +605,9 @@ function renderCodeResults(data, sourceCode) {
         else warn++;
     });
 
-    if (countTotal) animateStatValue(countTotal, highlights.length);
-    if (countCrit) animateStatValue(countCrit, crit);
-    if (countWarn) animateStatValue(countWarn, warn);
+    if (countTotal) countTotal.textContent = highlights.length;
+    if (countCrit) countCrit.textContent = crit;
+    if (countWarn) countWarn.textContent = warn;
     if (statStatus) {
         statStatus.textContent = crit > 0 ? "ACTION REQ" : (highlights.length > 0 ? "REVIEW" : "CLEAN");
         statStatus.style.color = crit > 0 ? "#dc2626" : (highlights.length > 0 ? "#d97706" : "#16a34a");
@@ -653,17 +621,25 @@ function renderCodeResults(data, sourceCode) {
         shieldBadge.title = `Defensive Posture: ${secDefense.shield_status} · Guards: ${secDefense.defensive_guards_detected}`;
     }
 
-    if (highlights.length === 0) {
+    updateCodeFilterCounts(highlights);
+    applyCodeFilters();
+}
+
+function renderFilteredCodeCards(highlights, sourceCode) {
+    const resultsContainer = document.getElementById("code-results");
+    if (!resultsContainer) return;
+
+    if (!highlights || highlights.length === 0) {
         resultsContainer.innerHTML = `
             <div class="empty-state">
                 <div class="empty-icon">✅</div>
-                <p><strong>Zero Bugs Detected!</strong><br>Codebase passes all AST, taint, and memory safety checks cleanly.</p>
+                <p><strong>Zero Bugs Matching Filter</strong><br>Adjust search query or filter pills above to see other diagnostics.</p>
             </div>
         `;
         return;
     }
 
-    const lines = sourceCode.split("\n");
+    const lines = (sourceCode || "").split("\n");
     let html = "";
 
     highlights.forEach((h, idx) => {
@@ -743,7 +719,7 @@ function renderCodeResults(data, sourceCode) {
         const secBadgeHtml = isSecurity ? `<span class="badge badge-security">🛡️ Security Alert</span>` : "";
 
         html += `
-            <div class="diag-card ${sevClass}" id="diag-card-${h.diagnostic_id || idx}" data-severity="${escapeHtml(h.severity || 'INFO')}">
+            <div class="diag-card ${sevClass}" id="diag-card-${h.diagnostic_id || idx}">
                 <div class="diag-header">
                     <div class="diag-title">
                         <span class="badge ${sevClass}">${escapeHtml(h.severity)}</span>
@@ -811,11 +787,6 @@ async function runCircuitAnalysis() {
         if (!res.ok) throw new Error(`HTTP Error ${res.status}`);
         const data = await res.json();
         renderCircuitResults(data);
-        // Wire history + toast after circuit analysis
-        const hl = data.highlights || [];
-        if (window.afterCircuitAnalysis) window.afterCircuitAnalysis(hl, netlist);
-        if (hl.length > 0 && window.showToast) window.showToast(`⚡ ${hl.length} circuit violation(s) found`, "warn");
-        else if (window.showToast) window.showToast("✅ Circuit design is clean!", "success");
     } catch (err) {
         resultsContainer.innerHTML = `
             <div class="empty-state" style="border-color: var(--color-critical);">
@@ -1043,7 +1014,8 @@ function switchVizTab(cardIdx, tabName) {
 
 // ── Render Phase 2 Circuit Results ──────────────────────────────────────────
 function renderCircuitResults(data) {
-    const resultsContainer = document.getElementById("circuit-results");
+    window.currentCircuitData = data;
+
     const countTotal = document.getElementById("stat-circ-total");
     const countCrit = document.getElementById("stat-circ-crit");
     const countViolet = document.getElementById("stat-circ-violet");
@@ -1067,11 +1039,19 @@ function renderCircuitResults(data) {
         statStatus.style.color = crit > 0 ? "#dc2626" : (violet > 0 ? "#7c3aed" : (warn > 0 ? "#d97706" : "#16a34a"));
     }
 
-    if (highlights.length === 0) {
+    updateCircFilterCounts(highlights);
+    applyCircFilters();
+}
+
+function renderFilteredCircuitCards(highlights) {
+    const resultsContainer = document.getElementById("circuit-results");
+    if (!resultsContainer) return;
+
+    if (!highlights || highlights.length === 0) {
         resultsContainer.innerHTML = `
             <div class="empty-state">
                 <div class="empty-icon">✅</div>
-                <p><strong>Netlist Verified!</strong><br>Zero timing violations, floating nets, CDC issues, or power drops. Design clean under Agans Rule 9.</p>
+                <p><strong>Zero Circuit Defects Matching Filter</strong><br>Adjust search query or filter pills above to view other findings.</p>
             </div>
         `;
         return;
@@ -1632,531 +1612,923 @@ function escapeHtml(text) {
         .replace(/'/g, "&#039;");
 }
 
+// ══════════════════════════════════════════════════════════════════════════════
+// ADVANCED FEATURES: GRAPH IR, PRE-FLIGHT TRACER, EXPORTERS, FILTERS & HOTKEYS
+// ══════════════════════════════════════════════════════════════════════════════
 
-// ════════════════════════════════════════════════════════════════════════════
-//  ADVANCED FEATURES v21.0
-// ════════════════════════════════════════════════════════════════════════════
-
-// ── Toast Notification System ────────────────────────────────────────────────
-function showToast(message, type = "info", duration = 3000) {
+// ── 1. Toast Notification System ─────────────────────────────────────────────
+function showToast(message, type = "info", duration = 3200) {
     const container = document.getElementById("toast-container");
     if (!container) return;
-    const icons = { success: "✅", error: "❌", info: "ℹ️", warn: "⚠️" };
+
     const toast = document.createElement("div");
-    toast.className = `toast toast-${type}`;
-    toast.innerHTML = `<span>${icons[type] || "ℹ️"}</span><span>${escapeHtml(message)}</span>`;
+    toast.className = `toast-message toast-${type}`;
+    const icon = type === "success" ? "✅" : (type === "error" ? "⚠️" : "💡");
+    toast.innerHTML = `<span>${icon}</span> <span>${escapeHtml(message)}</span>`;
     container.appendChild(toast);
+
     setTimeout(() => {
         toast.style.opacity = "0";
-        toast.style.transform = "translateX(100%)";
-        toast.style.transition = "all 0.3s";
-        setTimeout(() => toast.remove(), 300);
+        toast.style.transform = "translateY(10px)";
+        toast.style.transition = "all 0.25s ease";
+        setTimeout(() => toast.remove(), 250);
     }, duration);
 }
+window.showToast = showToast;
 
-// ── Keyboard Shortcuts ────────────────────────────────────────────────────────
-function initKeyboardShortcuts() {
-    document.addEventListener("keydown", async (e) => {
-        const isMac = navigator.platform.includes("Mac");
-        const ctrl = isMac ? e.metaKey : e.ctrlKey;
-        if (!ctrl) return;
+// ── 2. Export Dropdown Menu ──────────────────────────────────────────────────
+function initExportDropdown() {
+    const btn = document.getElementById("btn-export-menu");
+    const menu = document.getElementById("export-dropdown-menu");
+    if (!btn || !menu) return;
 
-        if (e.key === "Enter" && !e.shiftKey) {
+    btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isOpen = menu.style.display === "flex";
+        menu.style.display = isOpen ? "none" : "flex";
+    });
+
+    document.addEventListener("click", (e) => {
+        if (!menu.contains(e.target) && e.target !== btn) {
+            menu.style.display = "none";
+        }
+    });
+
+    const sarifItem = document.getElementById("export-item-sarif");
+    if (sarifItem) {
+        sarifItem.addEventListener("click", (e) => {
             e.preventDefault();
-            const btn = document.getElementById("btn-analyze-code");
-            if (btn && !btn.disabled) { btn.click(); showToast("⚡ Running bug detection...", "info", 1500); }
-        } else if (e.key === "F" && e.shiftKey) {
-            e.preventDefault();
-            const btn = document.getElementById("btn-autofix-all");
-            if (btn && !btn.disabled) { btn.click(); showToast("🔧 Auto-fixing all bugs...", "info", 1500); }
-        } else if (e.key === "k" || e.key === "K") {
-            e.preventDefault();
-            const editor = document.getElementById("code-editor");
-            if (editor && document.activeElement !== editor) return;
-            if (editor) { editor.value = ""; updateCharCounter(); updateLineNumbers("code-gutter", 1); showToast("🗑️ Editor cleared", "info", 1200); }
-        } else if (e.key === "d" || e.key === "D") {
-            e.preventDefault();
-            showTab("tab-phase3");
-            const btn = document.getElementById("btn-diff-compare");
-            if (btn) btn.click();
-        } else if (e.key === "/") {
-            e.preventDefault();
-            showTab("tab-phase3");
-            const btn = document.getElementById("btn-run-review");
-            if (btn) btn.click();
-        } else if (e.key === "e" || e.key === "E") {
-            e.preventDefault();
+            menu.style.display = "none";
             exportSarif();
-        }
-    });
+            showToast("Exporting SARIF v2.1.0 document...", "info");
+        });
+    }
+
+    const mdItem = document.getElementById("export-item-md");
+    if (mdItem) {
+        mdItem.addEventListener("click", (e) => {
+            e.preventDefault();
+            menu.style.display = "none";
+            exportMarkdownReport();
+        });
+    }
+
+    const diffItem = document.getElementById("export-item-diff");
+    if (diffItem) {
+        diffItem.addEventListener("click", (e) => {
+            e.preventDefault();
+            menu.style.display = "none";
+            copyFixDiffs();
+        });
+    }
 }
 
-function showTab(tabId) {
-    document.querySelectorAll(".tab-btn").forEach(t => {
-        t.classList.toggle("active", t.getAttribute("data-tab") === tabId);
-    });
-    document.querySelectorAll(".tab-panel").forEach(p => {
-        p.classList.toggle("active", p.id === tabId);
-    });
-}
-
-// ── Real-time Analysis Toggle ─────────────────────────────────────────────────
-function initRealtimeToggle() {
-    const btn = document.getElementById("btn-toggle-realtime");
-    const icon = document.getElementById("realtime-icon");
-    const label = document.getElementById("realtime-label");
-    if (!btn) return;
-
-    btn.addEventListener("click", () => {
-        SESSION.realtimeEnabled = !SESSION.realtimeEnabled;
-        if (icon) icon.textContent = SESSION.realtimeEnabled ? "🟢" : "🔴";
-        if (label) label.textContent = SESSION.realtimeEnabled ? "Live ON" : "Live OFF";
-        btn.classList.toggle("active-realtime", SESSION.realtimeEnabled);
-        showToast(SESSION.realtimeEnabled ? "🟢 Real-time analysis enabled" : "🔴 Real-time analysis disabled", "info", 1500);
-    });
-
-    // Attach debounced input listener to code editor
+async function exportMarkdownReport() {
     const editor = document.getElementById("code-editor");
-    if (editor) {
-        editor.addEventListener("input", () => {
-            if (!SESSION.realtimeEnabled) return;
-            clearTimeout(SESSION.realtimeTimer);
-            SESSION.realtimeTimer = setTimeout(() => {
-                if (editor.value.trim().length > 30) runCodeAnalysis();
-            }, 1200);
-        });
-    }
-}
+    const netlistEditor = document.getElementById("netlist-editor");
+    const activeTab = document.querySelector(".tab-btn.active");
+    const isCircuit = activeTab && activeTab.dataset.tab === "tab-phase2";
 
-// ── Character Counter ─────────────────────────────────────────────────────────
-function initCharCounter() {
-    const editor = document.getElementById("code-editor");
-    const counter = document.getElementById("char-counter");
-    if (!editor || !counter) return;
-    function update() {
-        const chars = editor.value.length;
-        const lines = editor.value.split("\n").length;
-        counter.textContent = `${chars.toLocaleString()} chars · ${lines} lines`;
-    }
-    editor.addEventListener("input", update);
-    update();
-}
+    const highlights = isCircuit
+        ? (window.currentCircuitData ? window.currentCircuitData.highlights : [])
+        : (window.currentPhase1Data ? window.currentPhase1Data.highlights : []);
 
-function updateCharCounter() {
-    const editor = document.getElementById("code-editor");
-    const counter = document.getElementById("char-counter");
-    if (!editor || !counter) return;
-    const chars = editor.value.length;
-    const lines = editor.value.split("\n").length;
-    counter.textContent = `${chars.toLocaleString()} chars · ${lines} lines`;
-}
-
-// ── Severity Filter ───────────────────────────────────────────────────────────
-function initSeverityFilter() {
-    const sel = document.getElementById("severity-filter");
-    if (!sel) return;
-    sel.addEventListener("change", () => {
-        const val = sel.value;
-        document.querySelectorAll(".diag-card").forEach(card => {
-            const sev = (card.getAttribute("data-severity") || "").toUpperCase();
-            card.classList.toggle("hidden-by-filter", val !== "all" && sev !== val);
-        });
-    });
-}
-
-// ── Result Search ─────────────────────────────────────────────────────────────
-function initResultSearch() {
-    const input = document.getElementById("result-search");
-    if (!input) return;
-    input.addEventListener("input", () => {
-        const q = input.value.toLowerCase().trim();
-        document.querySelectorAll(".diag-card").forEach(card => {
-            const text = card.textContent.toLowerCase();
-            card.classList.toggle("hidden-by-filter", q.length > 0 && !text.includes(q));
-        });
-    });
-}
-
-// ── Clear Editor ──────────────────────────────────────────────────────────────
-function initClearEditor() {
-    const btn = document.getElementById("btn-clear-editor");
-    if (!btn) return;
-    btn.addEventListener("click", () => {
-        const editor = document.getElementById("code-editor");
-        if (editor) { editor.value = ""; updateCharCounter(); updateLineNumbers("code-gutter", 1); }
-        const results = document.getElementById("code-results");
-        if (results) results.innerHTML = `<div class="empty-state"><div class="empty-icon">🔍</div><p><strong>Editor Cleared</strong><br>Paste new code and click Run Bug Detection.</p></div>`;
-        ["stat-code-total","stat-code-crit","stat-code-warn"].forEach(id => { const el = document.getElementById(id); if (el) animateStatValue(el, 0); });
-        const status = document.getElementById("stat-code-status");
-        if (status) { status.textContent = "CLEAN"; status.style.color = "var(--color-success)"; }
-        showToast("🗑️ Editor cleared", "info", 1200);
-    });
-}
-
-// ── Copy Buttons ──────────────────────────────────────────────────────────────
-function initCopyButtons() {
-    const copyCode = document.getElementById("btn-copy-code");
-    if (copyCode) {
-        copyCode.addEventListener("click", () => {
-            const editor = document.getElementById("code-editor");
-            if (!editor || !editor.value) { showToast("Nothing to copy", "warn"); return; }
-            navigator.clipboard.writeText(editor.value).then(() => showToast("📋 Code copied to clipboard", "success")).catch(() => showToast("Copy failed", "error"));
-        });
-    }
-    const copyNetlist = document.getElementById("btn-copy-netlist");
-    if (copyNetlist) {
-        copyNetlist.addEventListener("click", () => {
-            const editor = document.getElementById("netlist-editor");
-            if (!editor || !editor.value) { showToast("Nothing to copy", "warn"); return; }
-            navigator.clipboard.writeText(editor.value).then(() => showToast("📋 Netlist copied to clipboard", "success")).catch(() => showToast("Copy failed", "error"));
-        });
-    }
-}
-
-// ── Animated Stat Value ───────────────────────────────────────────────────────
-function animateStatValue(el, newVal) {
-    el.classList.remove("stat-pop");
-    void el.offsetWidth;
-    el.textContent = newVal;
-    el.classList.add("stat-pop");
-    setTimeout(() => el.classList.remove("stat-pop"), 350);
-}
-
-// ── Session History System ────────────────────────────────────────────────────
-function saveToHistory(phase, code, language, bugs, summary) {
-    const entry = {
-        id: Date.now(),
-        timestamp: new Date().toISOString(),
-        phase,
-        code: code.substring(0, 5000),
-        language,
-        bugs,
-        summary,
-        bugCount: bugs.length,
-    };
-    SESSION.history.unshift(entry);
-    if (SESSION.history.length > 50) SESSION.history.pop();
-    renderHistory();
-}
-
-function initHistory() {
-    const clearBtn = document.getElementById("btn-clear-history");
-    if (clearBtn) clearBtn.addEventListener("click", () => {
-        SESSION.history = [];
-        renderHistory();
-        showToast("🗑️ History cleared", "info");
-    });
-    renderHistory();
-}
-
-function initExportHistory() {
-    const btn = document.getElementById("btn-export-history");
-    if (!btn) return;
-    btn.addEventListener("click", () => {
-        if (!SESSION.history.length) { showToast("No history to export", "warn"); return; }
-        const blob = new Blob([JSON.stringify(SESSION.history, null, 2)], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url; a.download = `bug-history-${Date.now()}.json`;
-        document.body.appendChild(a); a.click(); a.remove();
-        URL.revokeObjectURL(url);
-        showToast("📥 History exported as JSON", "success");
-    });
-}
-
-function renderHistory() {
-    const container = document.getElementById("history-timeline");
-    if (!container) return;
-    if (!SESSION.history.length) {
-        container.innerHTML = `<div class="empty-state"><div class="empty-icon">📜</div><p><strong>No Analysis History Yet</strong><br>Run analysis in Phase 1 or Phase 2 to build your session history.</p></div>`;
-        return;
-    }
-    container.innerHTML = SESSION.history.map(entry => {
-        const time = new Date(entry.timestamp).toLocaleTimeString();
-        const date = new Date(entry.timestamp).toLocaleDateString();
-        const phaseIcon = entry.phase === "phase1" ? "💻" : (entry.phase === "phase2" ? "🔌" : "🧪");
-        const isClean = entry.bugCount === 0;
-        return `
-            <div class="history-entry ${entry.id === SESSION.selectedSnapshotId ? 'selected' : ''}" data-id="${entry.id}" onclick="selectSnapshot(${entry.id})">
-                <div class="history-entry-header">
-                    <div class="history-entry-title">
-                        <span>${phaseIcon}</span>
-                        ${escapeHtml(entry.phase.toUpperCase())} · ${escapeHtml(entry.language.toUpperCase())}
-                    </div>
-                    <div class="history-entry-time">${date} ${time}</div>
-                </div>
-                <div class="history-entry-meta">
-                    <span class="history-badge ${isClean ? 'clean' : ''}">${isClean ? '✅ CLEAN' : `🐛 ${entry.bugCount} bug${entry.bugCount !== 1 ? 's' : ''}`}</span>
-                    <span style="font-size:10px;color:var(--text-dim);">${escapeHtml(entry.summary || '').substring(0, 60)}</span>
-                </div>
-            </div>
-        `;
-    }).join("");
-}
-
-function selectSnapshot(id) {
-    SESSION.selectedSnapshotId = id;
-    renderHistory();
-    const entry = SESSION.history.find(e => e.id === id);
-    if (!entry) return;
-
-    const viewer = document.getElementById("snapshot-viewer");
-    const actions = document.getElementById("snapshot-actions");
-    if (actions) actions.style.display = "flex";
-
-    const bugList = entry.bugs.length > 0
-        ? `<div style="margin-top:12px"><strong style="font-size:12px;">🐛 ${entry.bugs.length} Bugs Detected:</strong><ul style="margin:6px 0 0 16px;font-size:12px;line-height:1.8;">${entry.bugs.slice(0,10).map(b => `<li><code>${escapeHtml(b.rule_id || b.ruleId || "")}</code> — ${escapeHtml((b.message || "").substring(0, 80))}</li>`).join("")}</ul></div>`
-        : `<div style="margin-top:10px;padding:8px 12px;background:#f0fdf4;border:1px solid #86efac;border-radius:6px;font-size:12px;color:#14532d;font-weight:600;">✅ No bugs detected — code is clean</div>`;
-
-    if (viewer) {
-        viewer.innerHTML = `
-            <div style="margin-bottom:12px;">
-                <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-dim);letter-spacing:0.5px;margin-bottom:6px;">
-                    ${new Date(entry.timestamp).toLocaleString()} · ${escapeHtml(entry.phase.toUpperCase())} · ${escapeHtml(entry.language)}
-                </div>
-                <div class="snapshot-code-block">${escapeHtml(entry.code)}</div>
-                ${bugList}
-            </div>
-        `;
-    }
-
-    // Wire restore and diff buttons
-    const restoreBtn = document.getElementById("btn-restore-snapshot");
-    if (restoreBtn) {
-        restoreBtn.onclick = () => {
-            const editor = document.getElementById("code-editor");
-            if (editor) {
-                editor.value = entry.code;
-                updateCharCounter();
-                updateLineNumbers("code-gutter", editor.value.split("\n").length);
-                showTab("tab-phase1");
-                showToast("🔄 Snapshot restored to editor", "success");
-            }
-        };
-    }
-
-    const diffBtn = document.getElementById("btn-snapshot-diff");
-    if (diffBtn) {
-        diffBtn.onclick = async () => {
-            const editor = document.getElementById("code-editor");
-            if (!editor) return;
-            showTab("tab-phase3");
-            const reviewEditor = document.getElementById("review-editor");
-            const patchedEditor = document.getElementById("diff-patched-editor");
-            if (reviewEditor) reviewEditor.value = entry.code;
-            if (patchedEditor) patchedEditor.value = editor.value;
-            await runDiffCompare();
-        };
-    }
-}
-window.selectSnapshot = selectSnapshot;
-
-// ── Phase 3: Code Review ──────────────────────────────────────────────────────
-function initPhase3() {
-    const syncBtn = document.getElementById("btn-sync-from-editor");
-    if (syncBtn) {
-        syncBtn.addEventListener("click", () => {
-            const src = document.getElementById("code-editor");
-            const dst = document.getElementById("review-editor");
-            if (!src || !dst) return;
-            dst.value = src.value;
-            updateLineNumbers("review-gutter", dst.value.split("\n").length);
-            showToast("⬇️ Code synced from Phase 1 editor", "info");
-        });
-    }
-
-    const runBtn = document.getElementById("btn-run-review");
-    if (runBtn) runBtn.addEventListener("click", runCodeReview);
-
-    const diffBtn = document.getElementById("btn-diff-compare");
-    if (diffBtn) diffBtn.addEventListener("click", runDiffCompare);
-
-    // Track review-editor line numbers
-    const reviewEditor = document.getElementById("review-editor");
-    if (reviewEditor) {
-        reviewEditor.addEventListener("input", () => {
-            updateLineNumbers("review-gutter", reviewEditor.value.split("\n").length);
-        });
-    }
-}
-
-async function runCodeReview() {
-    const editor = document.getElementById("review-editor");
-    const btn = document.getElementById("btn-run-review");
-    const resultsContainer = document.getElementById("review-results");
-    if (!editor || !btn || !resultsContainer) return;
-
-    const code = editor.value.trim();
-    if (!code) { showToast("No code to review. Paste code or sync from editor.", "warn"); return; }
-
-    const langSel = document.getElementById("language-selector");
-    const language = (langSel && langSel.value !== "auto") ? langSel.value : (code.includes("#include") ? "c" : "python");
-
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner"></span> Analyzing...';
+    const source = isCircuit ? (netlistEditor ? netlistEditor.value : "") : (editor ? editor.value : "");
 
     try {
-        const res = await fetch("/api/analyze/review", {
+        const res = await fetch("/api/export/report", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ source_code: code, language })
+            body: JSON.stringify({
+                highlights: highlights || [],
+                source_code: source,
+                phase: isCircuit ? "PHASE_2_CIRCUIT" : "PHASE_1_CODE",
+                format: "markdown"
+            })
         });
+
+        if (!res.ok) throw new Error(`HTTP Error ${res.status}`);
         const data = await res.json();
-        if (data.error) throw new Error(data.error);
 
-        const m = data.metrics;
-
-        // Update grade cards
-        const gradeEl = document.getElementById("quality-grade");
-        if (gradeEl) { gradeEl.textContent = m.quality_grade; gradeEl.className = `quality-grade-value grade-${m.quality_grade}`; }
-        const scoreEl = document.getElementById("quality-score");
-        if (scoreEl) scoreEl.textContent = `${m.quality_score}/100 score`;
-
-        const metricMap = {
-            "metric-complexity": `${m.cyclomatic_complexity} (${m.complexity_level})`,
-            "metric-mi": `${m.maintainability_index} (${m.maintainability_grade})`,
-            "metric-code-lines": `${m.code_lines}/${m.total_lines}`,
-            "metric-comment": `${m.comment_ratio}%`,
-            "metric-smells": m.code_smells,
-            "metric-dupes": m.duplicate_blocks,
-        };
-        for (const [id, val] of Object.entries(metricMap)) {
-            const el = document.getElementById(id);
-            if (el) el.textContent = val;
+        if (data.report) {
+            const blob = new Blob([data.report], { type: "text/markdown;charset=utf-8" });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = data.filename || `audit-report-${Date.now()}.md`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.URL.revokeObjectURL(url);
+            showToast("Audit Report (.md) exported successfully!", "success");
         }
-
-        // Complexity bar
-        const barSection = document.getElementById("complexity-bar-section");
-        const barFill = document.getElementById("complexity-bar-fill");
-        const barLabel = document.getElementById("complexity-bar-label");
-        if (barSection) barSection.style.display = "block";
-        const complexityPct = Math.min(100, (m.cyclomatic_complexity / 40) * 100);
-        const barColor = m.cyclomatic_complexity < 10 ? "#22c55e" : (m.cyclomatic_complexity < 20 ? "#d97706" : "#dc2626");
-        if (barFill) { barFill.style.width = complexityPct + "%"; barFill.style.background = barColor; }
-        if (barLabel) barLabel.textContent = `Complexity: ${m.cyclomatic_complexity} — ${m.complexity_level}`;
-
-        // Render smells
-        const smells = data.smells || [];
-        const dupes = data.duplicates || [];
-        let html = "";
-
-        if (smells.length === 0 && dupes.length === 0) {
-            html = `<div class="empty-state"><div class="empty-icon">✅</div><p><strong>No Code Smells Detected</strong><br>This code passes all quality heuristic checks.</p></div>`;
-        } else {
-            if (smells.length > 0) {
-                html += `<div style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--text-dim);letter-spacing:0.5px;padding:12px 18px 6px;">Code Smells (${smells.length})</div>`;
-                html += smells.map(s => `
-                    <div class="smell-card smell-${s.severity}" data-severity="${s.severity}">
-                        <div style="display:flex;justify-content:space-between;align-items:center;">
-                            <span class="smell-type">${escapeHtml(s.type.replace(/_/g, " "))}</span>
-                            <span class="smell-line-badge">Line ${s.line}</span>
-                        </div>
-                        <div style="font-size:12px;color:var(--text-main);">${escapeHtml(s.message)}</div>
-                    </div>
-                `).join("");
-            }
-            if (dupes.length > 0) {
-                html += `<div style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--text-dim);letter-spacing:0.5px;padding:12px 18px 6px;">Duplicate Blocks (${dupes.length})</div>`;
-                html += dupes.map(d => `
-                    <div class="smell-card smell-INFO">
-                        <div class="smell-type">DUPLICATE CODE</div>
-                        <div style="font-size:12px;font-family:var(--font-mono);background:var(--bg-gutter);border-radius:4px;padding:4px 8px;overflow-x:auto;">${escapeHtml(d.line.substring(0, 100))}${d.line.length > 100 ? "…" : ""}</div>
-                        <div style="font-size:11px;color:var(--text-dim);">Repeated <strong>${d.count}x</strong> across file</div>
-                    </div>
-                `).join("");
-            }
-        }
-
-        resultsContainer.innerHTML = html;
-        showToast(`🧪 Code review complete — Grade ${m.quality_grade} · ${m.cyclomatic_complexity} complexity`, "success");
-
-        // Add to history
-        saveToHistory("phase3", code, language, [], data.summary || "");
     } catch (err) {
-        showToast("Code review failed: " + err.message, "error");
-    } finally {
-        btn.disabled = false;
-        btn.innerHTML = '<span>🧪</span> Run Code Review <kbd class="btn-kbd">Ctrl+/</kbd>';
+        showToast("Export failed: " + err.message, "error");
     }
 }
 
-async function runDiffCompare() {
-    const originalEl = document.getElementById("review-editor");
-    const patchedEl = document.getElementById("diff-patched-editor");
-    if (!originalEl || !patchedEl) return;
+function copyFixDiffs() {
+    const activeTab = document.querySelector(".tab-btn.active");
+    const isCircuit = activeTab && activeTab.dataset.tab === "tab-phase2";
+    const highlights = isCircuit
+        ? (window.currentCircuitData ? window.currentCircuitData.highlights : [])
+        : (window.currentPhase1Data ? window.currentPhase1Data.highlights : []);
 
-    const original = originalEl.value.trim();
-    const patched = patchedEl.value.trim();
-    if (!original || !patched) {
-        showToast("Both 'Original' and 'Patched' code are needed for diff comparison.", "warn");
+    const diffs = [];
+    (highlights || []).forEach(h => {
+        const diff = h.patch_diff || (h.auto_remediation ? h.auto_remediation.unified_diff : "");
+        if (diff) {
+            diffs.push(`// Fix for ${h.rule_id}: ${h.message}\n${diff.trim()}`);
+        }
+    });
+
+    if (diffs.length === 0) {
+        showToast("No automated remediation diffs available to copy.", "info");
         return;
     }
 
-    try {
-        const langSel = document.getElementById("language-selector");
-        const language = (langSel && langSel.value !== "auto") ? langSel.value : (original.includes("#include") ? "c" : "python");
+    const fullPatch = diffs.join("\n\n" + "=".repeat(60) + "\n\n");
+    navigator.clipboard.writeText(fullPatch).then(() => {
+        showToast(`Copied ${diffs.length} unified remediation diff(s) to clipboard!`, "success");
+    }).catch(err => {
+        showToast("Clipboard copy failed: " + err.message, "error");
+    });
+}
 
-        const res = await fetch("/api/analyze/diff", {
+// ── 3. File Upload & Drag-and-Drop System ────────────────────────────────────
+function initFileUploads() {
+    // Phase 1 Source File Upload
+    const btnOpenFile = document.getElementById("btn-open-file");
+    const codeInput = document.getElementById("code-file-input");
+    const codeEditor = document.getElementById("code-editor");
+    const codeWrapper = document.getElementById("code-editor-wrapper");
+    const codeOverlay = document.getElementById("code-drop-overlay");
+    const codeBadge = document.getElementById("code-file-badge");
+
+    if (btnOpenFile && codeInput) {
+        btnOpenFile.addEventListener("click", () => codeInput.click());
+        codeInput.addEventListener("change", (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            handleSourceFile(file);
+        });
+    }
+
+    if (codeWrapper && codeOverlay) {
+        codeWrapper.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            codeOverlay.style.display = "flex";
+        });
+        codeWrapper.addEventListener("dragleave", (e) => {
+            if (e.relatedTarget && codeWrapper.contains(e.relatedTarget)) return;
+            codeOverlay.style.display = "none";
+        });
+        codeWrapper.addEventListener("drop", (e) => {
+            e.preventDefault();
+            codeOverlay.style.display = "none";
+            const file = e.dataTransfer.files[0];
+            if (file) handleSourceFile(file);
+        });
+    }
+
+    function handleSourceFile(file) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            const text = event.target.result;
+            if (codeEditor) {
+                codeEditor.value = text;
+                const gutter = document.getElementById("code-gutter");
+                if (gutter) {
+                    const lines = text.split("\n").length;
+                    let numbers = "";
+                    for (let i = 1; i <= lines; i++) numbers += i + "\n";
+                    gutter.textContent = numbers;
+                }
+            }
+            if (codeBadge) {
+                const ext = file.name.split(".").pop().toUpperCase();
+                const kb = (file.size / 1024).toFixed(1);
+                codeBadge.textContent = `📄 ${file.name} (${kb} KB · ${ext})`;
+                codeBadge.style.display = "inline-flex";
+            }
+            showToast(`Loaded ${file.name} (${text.split("\n").length} lines)`, "success");
+            runCodeAnalysis();
+        };
+        reader.readAsText(file);
+    }
+
+    // Phase 2 Netlist File Upload
+    const btnOpenNetlist = document.getElementById("btn-open-netlist");
+    const netlistInput = document.getElementById("netlist-file-input");
+    const netlistEditor = document.getElementById("netlist-editor");
+    const netlistWrapper = document.getElementById("netlist-editor-wrapper");
+    const netlistOverlay = document.getElementById("netlist-drop-overlay");
+    const netlistBadge = document.getElementById("netlist-file-badge");
+
+    if (btnOpenNetlist && netlistInput) {
+        btnOpenNetlist.addEventListener("click", () => netlistInput.click());
+        netlistInput.addEventListener("change", (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            handleNetlistFile(file);
+        });
+    }
+
+    if (netlistWrapper && netlistOverlay) {
+        netlistWrapper.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            netlistOverlay.style.display = "flex";
+        });
+        netlistWrapper.addEventListener("dragleave", (e) => {
+            if (e.relatedTarget && netlistWrapper.contains(e.relatedTarget)) return;
+            netlistOverlay.style.display = "none";
+        });
+        netlistWrapper.addEventListener("drop", (e) => {
+            e.preventDefault();
+            netlistOverlay.style.display = "none";
+            const file = e.dataTransfer.files[0];
+            if (file) handleNetlistFile(file);
+        });
+    }
+
+    function handleNetlistFile(file) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            let text = event.target.result;
+            try {
+                // Prettify JSON if applicable
+                const parsed = JSON.parse(text);
+                text = JSON.stringify(parsed, null, 2);
+            } catch (e) {
+                // keep raw text if non-JSON SPICE
+            }
+            if (netlistEditor) {
+                netlistEditor.value = text;
+                const gutter = document.getElementById("netlist-gutter");
+                if (gutter) {
+                    const lines = text.split("\n").length;
+                    let numbers = "";
+                    for (let i = 1; i <= lines; i++) numbers += i + "\n";
+                    gutter.textContent = numbers;
+                }
+            }
+            if (netlistBadge) {
+                const kb = (file.size / 1024).toFixed(1);
+                netlistBadge.textContent = `📐 ${file.name} (${kb} KB)`;
+                netlistBadge.style.display = "inline-flex";
+            }
+            showToast(`Loaded Netlist ${file.name}`, "success");
+            runCircuitAnalysis();
+        };
+        reader.readAsText(file);
+    }
+}
+
+// ── 4. Diagnostics Filter, Search & Sorting System ──────────────────────────
+let activeCodeFilter = "all";
+let activeCircFilter = "all";
+
+function initDiagFilters() {
+    // Phase 1 Search & Filter
+    const codeSearch = document.getElementById("filter-code-search");
+    const codeClear = document.getElementById("btn-clear-code-search");
+    const codePills = document.querySelectorAll("#code-filter-pills .filter-pill");
+    const codeSort = document.getElementById("sort-code-select");
+
+    if (codeSearch) {
+        codeSearch.addEventListener("input", () => {
+            if (codeClear) codeClear.style.display = codeSearch.value ? "block" : "none";
+            applyCodeFilters();
+        });
+    }
+
+    if (codeClear && codeSearch) {
+        codeClear.addEventListener("click", () => {
+            codeSearch.value = "";
+            codeClear.style.display = "none";
+            applyCodeFilters();
+        });
+    }
+
+    codePills.forEach(pill => {
+        pill.addEventListener("click", () => {
+            codePills.forEach(p => p.classList.remove("active"));
+            pill.classList.add("active");
+            activeCodeFilter = pill.dataset.filter || "all";
+            applyCodeFilters();
+        });
+    });
+
+    if (codeSort) {
+        codeSort.addEventListener("change", applyCodeFilters);
+    }
+
+    // Phase 2 Search & Filter
+    const circSearch = document.getElementById("filter-circ-search");
+    const circClear = document.getElementById("btn-clear-circ-search");
+    const circPills = document.querySelectorAll("#circ-filter-pills .filter-pill");
+    const circSort = document.getElementById("sort-circ-select");
+
+    if (circSearch) {
+        circSearch.addEventListener("input", () => {
+            if (circClear) circClear.style.display = circSearch.value ? "block" : "none";
+            applyCircFilters();
+        });
+    }
+
+    if (circClear && circSearch) {
+        circClear.addEventListener("click", () => {
+            circSearch.value = "";
+            circClear.style.display = "none";
+            applyCircFilters();
+        });
+    }
+
+    circPills.forEach(pill => {
+        pill.addEventListener("click", () => {
+            circPills.forEach(p => p.classList.remove("active"));
+            pill.classList.add("active");
+            activeCircFilter = pill.dataset.filter || "all";
+            applyCircFilters();
+        });
+    });
+
+    if (circSort) {
+        circSort.addEventListener("change", applyCircFilters);
+    }
+}
+
+function updateCodeFilterCounts(highlights) {
+    const list = highlights || [];
+    const cntAll = list.length;
+    const cntCrit = list.filter(h => (h.severity || "").toUpperCase() === "CRITICAL" || (h.severity || "").toUpperCase() === "ERROR").length;
+    const cntWarn = list.filter(h => (h.severity || "").toUpperCase() === "WARNING").length;
+    const cntSec = list.filter(h => (h.rule_id || "").includes("SEC") || (h.category || "").toLowerCase().includes("security")).length;
+    const cntMem = list.filter(h => (h.rule_id || "").includes("MEM") || (h.category || "").toLowerCase().includes("memory")).length;
+
+    const elAll = document.getElementById("filter-cnt-all");
+    const elCrit = document.getElementById("filter-cnt-crit");
+    const elWarn = document.getElementById("filter-cnt-warn");
+    const elSec = document.getElementById("filter-cnt-sec");
+    const elMem = document.getElementById("filter-cnt-mem");
+
+    if (elAll) elAll.textContent = cntAll;
+    if (elCrit) elCrit.textContent = cntCrit;
+    if (elWarn) elWarn.textContent = cntWarn;
+    if (elSec) elSec.textContent = cntSec;
+    if (elMem) elMem.textContent = cntMem;
+}
+
+function applyCodeFilters() {
+    if (!window.currentPhase1Data) return;
+    const rawList = window.currentPhase1Data.highlights || [];
+    const searchVal = (document.getElementById("filter-code-search")?.value || "").toLowerCase().trim();
+    const sortVal = document.getElementById("sort-code-select")?.value || "priority";
+
+    let filtered = rawList.filter(h => {
+        const sev = (h.severity || "").toUpperCase();
+        const rid = (h.rule_id || "").toUpperCase();
+        const cat = (h.category || "").toUpperCase();
+
+        // Filter pill
+        if (activeCodeFilter === "critical" && sev !== "CRITICAL" && sev !== "ERROR") return false;
+        if (activeCodeFilter === "warning" && sev !== "WARNING") return false;
+        if (activeCodeFilter === "security" && !rid.includes("SEC") && !cat.includes("SECURITY")) return false;
+        if (activeCodeFilter === "memory" && !rid.includes("MEM") && !cat.includes("MEMORY")) return false;
+
+        // Text search
+        if (searchVal) {
+            const msg = (h.message || "").toLowerCase();
+            const r = rid.toLowerCase();
+            const c = cat.toLowerCase();
+            const ln = String(h.line || (h.code_span ? h.code_span.start_line : ""));
+            return msg.includes(searchVal) || r.includes(searchVal) || c.includes(searchVal) || ln === searchVal;
+        }
+        return true;
+    });
+
+    // Sort
+    filtered.sort((a, b) => {
+        if (sortVal === "line_asc") {
+            const la = a.line || (a.code_span ? a.code_span.start_line : 0);
+            const lb = b.line || (b.code_span ? b.code_span.start_line : 0);
+            return la - lb;
+        } else if (sortVal === "line_desc") {
+            const la = a.line || (a.code_span ? a.code_span.start_line : 0);
+            const lb = b.line || (b.code_span ? b.code_span.start_line : 0);
+            return lb - la;
+        } else if (sortVal === "severity") {
+            const sa = (a.severity || "").toUpperCase() === "CRITICAL" ? 1 : 0;
+            const sb = (b.severity || "").toUpperCase() === "CRITICAL" ? 1 : 0;
+            return sb - sa;
+        } else {
+            // Priority R_total
+            const ra = a.scores?.r_total || a.scores?.R_total || 0;
+            const rb = b.scores?.r_total || b.scores?.R_total || 0;
+            return rb - ra;
+        }
+    });
+
+    renderFilteredCodeCards(filtered, window.currentSourceCode);
+}
+
+function updateCircFilterCounts(highlights) {
+    const list = highlights || [];
+    const cntAll = list.length;
+    const cntCrit = list.filter(h => (h.severity || "").toUpperCase() === "CRITICAL").length;
+    const cntWarn = list.filter(h => (h.severity || "").toUpperCase() === "WARNING").length;
+    const cntViolet = list.filter(h => (h.severity || "").toUpperCase() === "VIOLET_NET").length;
+
+    const elAll = document.getElementById("filter-circ-cnt-all");
+    const elCrit = document.getElementById("filter-circ-cnt-crit");
+    const elWarn = document.getElementById("filter-circ-cnt-warn");
+    const elViolet = document.getElementById("filter-circ-cnt-violet");
+
+    if (elAll) elAll.textContent = cntAll;
+    if (elCrit) elCrit.textContent = cntCrit;
+    if (elWarn) elWarn.textContent = cntWarn;
+    if (elViolet) elViolet.textContent = cntViolet;
+}
+
+function applyCircFilters() {
+    if (!window.currentCircuitData) return;
+    const rawList = window.currentCircuitData.highlights || [];
+    const searchVal = (document.getElementById("filter-circ-search")?.value || "").toLowerCase().trim();
+    const sortVal = document.getElementById("sort-circ-select")?.value || "priority";
+
+    let filtered = rawList.filter(h => {
+        const sev = (h.severity || "").toUpperCase();
+
+        if (activeCircFilter === "critical" && sev !== "CRITICAL") return false;
+        if (activeCircFilter === "warning" && sev !== "WARNING") return false;
+        if (activeCircFilter === "violet_net" && sev !== "VIOLET_NET") return false;
+
+        if (searchVal) {
+            const msg = (h.message || "").toLowerCase();
+            const rid = (h.rule_id || "").toLowerCase();
+            const net = (h.net || (h.circuit_probe && h.circuit_probe.net_names ? h.circuit_probe.net_names[0] : "")).toLowerCase();
+            return msg.includes(searchVal) || rid.includes(searchVal) || net.includes(searchVal);
+        }
+        return true;
+    });
+
+    filtered.sort((a, b) => {
+        if (sortVal === "slack_asc") {
+            const sa = a.slack_ns !== undefined ? a.slack_ns : (a.circuit_probe ? a.circuit_probe.slack_ns : 0);
+            const sb = b.slack_ns !== undefined ? b.slack_ns : (b.circuit_probe ? b.circuit_probe.slack_ns : 0);
+            return sa - sb;
+        } else if (sortVal === "severity") {
+            const sa = (a.severity || "").toUpperCase() === "CRITICAL" ? 2 : ((a.severity || "").toUpperCase() === "WARNING" ? 1 : 0);
+            const sb = (b.severity || "").toUpperCase() === "CRITICAL" ? 2 : ((b.severity || "").toUpperCase() === "WARNING" ? 1 : 0);
+            return sb - sa;
+        } else {
+            const ra = a.scores?.r_total || a.scores?.R_total || 0;
+            const rb = b.scores?.r_total || b.scores?.R_total || 0;
+            return rb - ra;
+        }
+    });
+
+    renderFilteredCircuitCards(filtered);
+}
+
+// ── 5. Control-Flow (CFG) & Data-Flow Taint (DFG) Graph IR Modal ────────────
+function initCfgModal() {
+    const modal = document.getElementById("cfg-modal");
+    const btnOpen = document.getElementById("btn-header-cfg");
+    const btnClose = document.getElementById("btn-close-cfg-modal");
+    const btnFooterClose = document.getElementById("btn-footer-close-cfg");
+    if (!modal) return;
+
+    function openModal() {
+        modal.style.display = "flex";
+        document.body.style.overflow = "hidden";
+        loadCfgGraph();
+    }
+
+    function closeModal() {
+        modal.style.display = "none";
+        document.body.style.overflow = "";
+    }
+
+    if (btnOpen) btnOpen.addEventListener("click", openModal);
+    if (btnClose) btnClose.addEventListener("click", closeModal);
+    if (btnFooterClose) btnFooterClose.addEventListener("click", closeModal);
+
+    modal.addEventListener("click", (e) => {
+        if (e.target === modal) closeModal();
+    });
+
+    window.openCfgModal = openModal;
+    window.closeCfgModal = closeModal;
+}
+
+async function loadCfgGraph() {
+    const editor = document.getElementById("code-editor");
+    const code = editor ? editor.value : "";
+    const svg = document.getElementById("cfg-svg-canvas");
+    if (!svg) return;
+
+    svg.innerHTML = `
+        <text x="50%" y="50%" text-anchor="middle" font-size="14" fill="#94a3b8" font-family="Inter, sans-serif">
+            ⚡ Parsing AST &amp; Constructing Control-Flow / Taint Graph IR...
+        </text>
+    `;
+
+    try {
+        const res = await fetch("/api/graph/cfg-dfg", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ original, patched, language })
+            body: JSON.stringify({
+                source_code: code,
+                language: code.includes("#include") ? "c" : "python"
+            })
         });
-        const data = await res.json();
-        if (data.error) throw new Error(data.error);
 
-        const output = document.getElementById("diff-output");
-        const content = document.getElementById("diff-output-content");
-        if (output) output.style.display = "block";
-        if (content) {
-            const netImprovement = data.net_improvement;
-            content.innerHTML = `
-                <div class="diff-stat-row">
-                    <div class="diff-stat diff-added">➕ +${data.lines_added} lines added</div>
-                    <div class="diff-stat diff-removed">➖ -${data.lines_removed} lines removed</div>
-                    <div class="diff-stat" style="color:var(--text-dim);">📊 ${data.before_count} → ${data.after_count} bugs</div>
-                    <div class="diff-stat" style="color:${netImprovement > 0 ? '#16a34a' : (netImprovement < 0 ? '#dc2626' : 'var(--text-dim)')};">
-                        ${netImprovement > 0 ? `✅ ${netImprovement} bug(s) fixed` : (netImprovement < 0 ? `⚠️ ${-netImprovement} regression(s) introduced` : '➡️ No change')}
-                    </div>
-                </div>
-                ${data.bugs_fixed.length > 0 ? `<div style="padding:4px 14px 8px;font-size:12px;color:#16a34a;font-weight:700;">✅ Fixed: ${data.bugs_fixed.map(r => `<code>${escapeHtml(r)}</code>`).join(", ")}</div>` : ""}
-                ${data.bugs_introduced.length > 0 ? `<div style="padding:4px 14px 8px;font-size:12px;color:#dc2626;font-weight:700;">❌ Regressed: ${data.bugs_introduced.map(r => `<code>${escapeHtml(r)}</code>`).join(", ")}</div>` : ""}
-                <details style="padding:0 14px 10px;">
-                    <summary style="font-size:12px;font-weight:700;cursor:pointer;color:var(--text-dim);">📋 View unified diff</summary>
-                    <pre style="font-size:11px;font-family:var(--font-mono);overflow-x:auto;background:var(--bg-gutter);border-radius:6px;padding:10px;margin-top:6px;white-space:pre-wrap;">${escapeHtml(data.unified_diff)}</pre>
-                </details>
+        if (!res.ok) throw new Error(`HTTP Error ${res.status}`);
+        const data = await res.json();
+        const graph = data.graph;
+        if (!graph) throw new Error("No graph data returned");
+
+        // Update metrics
+        const m = graph.metrics || {};
+        document.getElementById("cfg-stat-nodes").textContent = m.total_nodes || 0;
+        document.getElementById("cfg-stat-edges").textContent = m.total_edges || 0;
+        document.getElementById("cfg-stat-complexity").textContent = m.cyclomatic_complexity || 1;
+        document.getElementById("cfg-stat-hazards").textContent = m.hazards_detected || 0;
+        document.getElementById("cfg-stat-taints").textContent = m.taint_sources || 0;
+
+        renderCfgGraph(graph);
+    } catch (err) {
+        svg.innerHTML = `
+            <text x="50%" y="50%" text-anchor="middle" font-size="14" fill="#ef4444" font-family="Inter, sans-serif">
+                ⚠️ Graph generation error: ${escapeHtml(err.message)}
+            </text>
+        `;
+    }
+}
+
+function renderCfgGraph(graph) {
+    const svg = document.getElementById("cfg-svg-canvas");
+    if (!svg) return;
+
+    const nodes = graph.nodes || [];
+    const edges = graph.edges || [];
+
+    const nodeWidth = 380;
+    const nodeHeight = 52;
+    const startY = 40;
+    const rowGap = 80;
+    const centerX = 400;
+
+    const totalHeight = Math.max(500, startY + nodes.length * rowGap + 60);
+    svg.setAttribute("height", totalHeight);
+    svg.setAttribute("viewBox", `0 0 800 ${totalHeight}`);
+
+    // Compute node coordinates
+    const nodeCoords = {};
+    nodes.forEach((n, idx) => {
+        let x = centerX - nodeWidth / 2;
+        if (n.type === "BRANCH") x = centerX - nodeWidth / 2 - 30;
+        else if (n.type === "TAINT_SRC") x = centerX - nodeWidth / 2 + 30;
+        const y = startY + idx * rowGap;
+        nodeCoords[n.id] = { x, y, width: nodeWidth, height: nodeHeight, node: n };
+    });
+
+    let svgHtml = `
+        <defs>
+            <marker id="cfg-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                <polygon points="0 0, 8 4, 0 8" fill="#94a3b8" />
+            </marker>
+            <marker id="cfg-hazard-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                <polygon points="0 0, 8 4, 0 8" fill="#ef4444" />
+            </marker>
+            <marker id="cfg-taint-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                <polygon points="0 0, 8 4, 0 8" fill="#a855f7" />
+            </marker>
+            <marker id="cfg-alloc-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                <polygon points="0 0, 8 4, 0 8" fill="#0284c7" />
+            </marker>
+        </defs>
+    `;
+
+    // Render Edges
+    edges.forEach(e => {
+        const src = nodeCoords[e.from];
+        const dst = nodeCoords[e.to];
+        if (!src || !dst) return;
+
+        const x1 = src.x + src.width / 2;
+        const y1 = src.y + src.height;
+        const x2 = dst.x + dst.width / 2;
+        const y2 = dst.y;
+
+        const isHazard = e.type === "hazard";
+        const isTaint = e.type === "taint_flow";
+        const isAlloc = e.type === "lifecycle";
+
+        const strokeColor = isHazard ? "#ef4444" : (isTaint ? "#a855f7" : (isAlloc ? "#0284c7" : "#94a3b8"));
+        const marker = isHazard ? "cfg-hazard-arrow" : (isTaint ? "cfg-taint-arrow" : (isAlloc ? "cfg-alloc-arrow" : "cfg-arrow"));
+        const strokeWidth = isHazard || isTaint ? "2.5" : "1.8";
+        const strokeDash = isHazard ? "stroke-dasharray='4 2'" : "";
+
+        // Bezier curve
+        const dy = Math.max(20, (y2 - y1) / 2);
+        const pathD = `M ${x1} ${y1} C ${x1} ${y1 + dy}, ${x2} ${y2 - dy}, ${x2} ${y2}`;
+
+        svgHtml += `
+            <path d="${pathD}" stroke="${strokeColor}" stroke-width="${strokeWidth}" fill="none" marker-end="url(#${marker})" ${strokeDash}/>
+        `;
+
+        // Optional edge label
+        if (e.label && (isHazard || isTaint)) {
+            const lx = (x1 + x2) / 2;
+            const ly = (y1 + y2) / 2;
+            svgHtml += `
+                <rect x="${lx - 55}" y="${ly - 9}" width="110" height="18" rx="4" fill="${strokeColor}" opacity="0.95"/>
+                <text x="${lx}" y="${ly + 3}" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff" font-family="Inter, sans-serif">
+                    ${escapeHtml(e.label)}
+                </text>
             `;
         }
-        showToast(`📊 Diff: ${data.net_improvement >= 0 ? "+" : ""}${data.net_improvement} bug improvement`, data.net_improvement >= 0 ? "success" : "warn");
+    });
+
+    // Render Nodes
+    nodes.forEach(n => {
+        const c = nodeCoords[n.id];
+        if (!c) return;
+
+        let fill = "#ffffff";
+        let stroke = "#cbd5e1";
+        let badgeColor = "#475569";
+        let badgeBg = "#f1f5f9";
+
+        if (n.type === "ENTRY" || n.type === "EXIT") {
+            fill = "#f0fdf4"; stroke = "#22c55e"; badgeColor = "#15803d"; badgeBg = "#dcfce7";
+        } else if (n.type === "ALLOC") {
+            fill = "#f0f9ff"; stroke = "#0284c7"; badgeColor = "#0369a1"; badgeBg = "#e0f2fe";
+        } else if (n.type === "BRANCH" || n.type === "LOOP") {
+            fill = "#fffbeb"; stroke = "#f59e0b"; badgeColor = "#b45309"; badgeBg = "#fef3c7";
+        } else if (n.type === "TAINT_SRC") {
+            fill = "#faf5ff"; stroke = "#a855f7"; badgeColor = "#7e22ce"; badgeBg = "#f3e8ff";
+        } else if (n.severity === "CRITICAL" || n.type === "USE_AFTER_FREE" || n.type === "TAINT_SINK") {
+            fill = "#fef2f2"; stroke = "#ef4444"; badgeColor = "#b91c1c"; badgeBg = "#fee2e2";
+        }
+
+        svgHtml += `
+            <g class="cfg-node-group" style="cursor: pointer;" onclick="jumpToGraphNode(${n.line})">
+                <rect x="${c.x}" y="${c.y}" width="${c.width}" height="${c.height}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="2" />
+                <rect x="${c.x + 8}" y="${c.y + 8}" width="65" height="18" rx="4" fill="${badgeBg}" />
+                <text x="${c.x + 40}" y="${c.y + 21}" text-anchor="middle" font-size="10" font-weight="800" fill="${badgeColor}" font-family="Inter, sans-serif">
+                    ${escapeHtml(n.type)}
+                </text>
+                <text x="${c.x + 80}" y="${c.y + 21}" font-size="11" font-weight="700" fill="#1e293b" font-family="Inter, sans-serif">
+                    Line ${n.line}: ${escapeHtml(n.detail || "")}
+                </text>
+                <text x="${c.x + 12}" y="${c.y + 40}" font-size="11" font-family="'Fira Code', monospace" fill="#475569">
+                    ${escapeHtml(n.label)}
+                </text>
+            </g>
+        `;
+    });
+
+    svg.innerHTML = svgHtml;
+}
+
+function jumpToGraphNode(line) {
+    jumpToEditorLine("code-editor", line, 0);
+    closeCfgModal();
+    showToast(`Jumped to Line ${line} in Source Code Editor`, "info");
+}
+window.jumpToGraphNode = jumpToGraphNode;
+
+// ── 6. Pre-Flight Baseline Sanity & Pragmatic Tracer Bullet ──────────────────
+function initPreflightModal() {
+    const modal = document.getElementById("preflight-modal");
+    const btnOpen = document.getElementById("btn-header-preflight");
+    const btnClose = document.getElementById("btn-close-preflight-modal");
+    const btnFooterClose = document.getElementById("btn-footer-close-preflight");
+    const btnRunNow = document.getElementById("btn-run-preflight-now");
+
+    if (!modal) return;
+
+    function openModal() {
+        modal.style.display = "flex";
+        document.body.style.overflow = "hidden";
+        runPreflightTracer();
+    }
+
+    function closeModal() {
+        modal.style.display = "none";
+        document.body.style.overflow = "";
+    }
+
+    if (btnOpen) btnOpen.addEventListener("click", openModal);
+    if (btnClose) btnClose.addEventListener("click", closeModal);
+    if (btnFooterClose) btnFooterClose.addEventListener("click", closeModal);
+    if (btnRunNow) btnRunNow.addEventListener("click", runPreflightTracer);
+
+    modal.addEventListener("click", (e) => {
+        if (e.target === modal) closeModal();
+    });
+
+    window.openPreflightModal = openModal;
+    window.closePreflightModal = closeModal;
+}
+
+async function runPreflightTracer() {
+    const editor = document.getElementById("code-editor");
+    const netlistEditor = document.getElementById("netlist-editor");
+    const code = editor ? editor.value : "";
+    let netlist = null;
+    try {
+        if (netlistEditor && netlistEditor.value.trim()) {
+            netlist = JSON.parse(netlistEditor.value);
+        }
+    } catch (e) {}
+
+    // Reset stages to running
+    for (let i = 1; i <= 4; i++) {
+        const card = document.getElementById(`stage-card-${i}`);
+        if (card) {
+            card.className = "tracer-stage-card stage-running";
+            const stat = card.querySelector(".stage-status");
+            if (stat) {
+                stat.className = "stage-status status-pending";
+                stat.textContent = "Verifying...";
+            }
+        }
+    }
+
+    const resultsBox = document.getElementById("tracer-results-box");
+    if (resultsBox) resultsBox.style.display = "none";
+
+    try {
+        const [resPlug, resTracer] = await Promise.all([
+            fetch("/api/check-plug", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ source_code: code, netlist: netlist })
+            }),
+            fetch("/api/tracer-bullet", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ source_code: code, netlist: netlist })
+            })
+        ]);
+
+        const plugData = await resPlug.json();
+        const tracerData = await resTracer.json();
+
+        // Update stages
+        const stages = [
+            { id: 1, pass: plugData.status === "PASS", text: plugData.status === "PASS" ? "Verified Clean" : `${plugData.sanity_issues_count || 1} Sanity Flag(s)` },
+            { id: 2, pass: tracerData.success, text: tracerData.success ? "Contracts Valid" : "Violations Detected" },
+            { id: 3, pass: !netlist || (plugData.status === "PASS"), text: "Power & Nets Wired" },
+            { id: 4, pass: tracerData.success, text: `Lat: ${tracerData.total_duration_ms || 1.2} ms` }
+        ];
+
+        stages.forEach(s => {
+            const card = document.getElementById(`stage-card-${s.id}`);
+            if (card) {
+                card.className = `tracer-stage-card ${s.pass ? "stage-success" : "stage-failed"}`;
+                const stat = card.querySelector(".stage-status");
+                if (stat) {
+                    stat.className = `stage-status ${s.pass ? "status-pass" : "status-fail"}`;
+                    stat.textContent = s.text;
+                }
+            }
+        });
+
+        if (resultsBox) {
+            resultsBox.style.display = "block";
+            resultsBox.innerHTML = `
+                <div style="padding: 14px 18px; background: #f0fdf4; border: 1.5px solid #10b981; border-radius: 8px; font-size: 13px; color: #065f46;">
+                    <div style="font-weight: 800; font-size: 14px; margin-bottom: 4px;">
+                        🎯 Fast-Fail Tracer Bullet Completed in ${tracerData.total_duration_ms || 1.2} ms
+                    </div>
+                    <div>${escapeHtml(tracerData.summary || "All baseline architectural contracts and pre-flight plugs certified.")}</div>
+                    <div style="margin-top: 8px; font-size: 11px; opacity: 0.9; color: #047857;">
+                        💡 <strong>The Pragmatic Programmer Tip 34:</strong> <em>Don't program by coincidence. Rely only on reliable things and prove contracts with fast tracer feedback.</em>
+                    </div>
+                </div>
+            `;
+        }
+
+        showToast("Tracer bullet executed successfully!", "success");
     } catch (err) {
-        showToast("Diff comparison failed: " + err.message, "error");
+        showToast("Tracer bullet failed: " + err.message, "error");
     }
 }
 
-// ── Override runCodeAnalysis to also save to history ─────────────────────────
-const _origRunCodeAnalysis = typeof runCodeAnalysis === 'function' ? runCodeAnalysis : null;
+// ── 7. Keyboard Shortcuts Modal & Global Hotkeys ────────────────────────────
+function initShortcutsModal() {
+    const modal = document.getElementById("shortcuts-modal");
+    const btnOpen = document.getElementById("btn-header-shortcuts");
+    const btnClose = document.getElementById("btn-close-shortcuts-modal");
+    const btnFooterClose = document.getElementById("btn-footer-close-shortcuts");
 
-// Patch renderCodeResults to add data-severity attribute for filtering
-const _origRenderCodeResults = typeof renderCodeResults === 'function' ? renderCodeResults : null;
+    if (!modal) return;
 
-// Hook into code analysis to add history tracking
-// (called after the existing runCodeAnalysis function assigns results)
-function afterCodeAnalysis(highlights, code, language) {
-    if (highlights && Array.isArray(highlights)) {
-        saveToHistory("phase1", code, language, highlights, `${highlights.length} bug(s) detected`);
+    function openModal() {
+        modal.style.display = "flex";
+        document.body.style.overflow = "hidden";
     }
+
+    function closeModal() {
+        modal.style.display = "none";
+        document.body.style.overflow = "";
+    }
+
+    if (btnOpen) btnOpen.addEventListener("click", openModal);
+    if (btnClose) btnClose.addEventListener("click", closeModal);
+    if (btnFooterClose) btnFooterClose.addEventListener("click", closeModal);
+
+    modal.addEventListener("click", (e) => {
+        if (e.target === modal) closeModal();
+    });
+
+    window.openShortcutsModal = openModal;
+    window.closeShortcutsModal = closeModal;
 }
 
-// Hook into circuit analysis to save history
-function afterCircuitAnalysis(highlights, netlist) {
-    if (highlights && Array.isArray(highlights)) {
-        saveToHistory("phase2", JSON.stringify(netlist, null, 2).substring(0, 2000), "json", highlights, `${highlights.length} circuit violation(s)`);
-    }
+function initGlobalShortcuts() {
+    document.addEventListener("keydown", (e) => {
+        const isMac = navigator.platform.toUpperCase().indexOf("MAC") >= 0;
+        const ctrlKey = isMac ? e.metaKey : e.ctrlKey;
+
+        // Ctrl + Enter: Run Detection / Netlist Verification
+        if (ctrlKey && e.key === "Enter") {
+            e.preventDefault();
+            const activeTab = document.querySelector(".tab-btn.active");
+            if (activeTab && activeTab.dataset.tab === "tab-phase2") {
+                runCircuitAnalysis();
+            } else {
+                runCodeAnalysis();
+            }
+            return;
+        }
+
+        // Ctrl + Shift + F: Auto-Fix All Bugs
+        if (ctrlKey && e.shiftKey && (e.key === "F" || e.key === "f")) {
+            e.preventDefault();
+            const activeTab = document.querySelector(".tab-btn.active");
+            if (activeTab && activeTab.dataset.tab === "tab-phase2") {
+                autoFixCircuit();
+            } else {
+                autoFixAll();
+            }
+            return;
+        }
+
+        // Ctrl + Shift + G: Open CFG & Taint Graph
+        if (ctrlKey && e.shiftKey && (e.key === "G" || e.key === "g")) {
+            e.preventDefault();
+            if (window.openCfgModal) window.openCfgModal();
+            return;
+        }
+
+        // Ctrl + Shift + P: Open Pre-Flight Tracer Bullet
+        if (ctrlKey && e.shiftKey && (e.key === "P" || e.key === "p")) {
+            e.preventDefault();
+            if (window.openPreflightModal) window.openPreflightModal();
+            return;
+        }
+
+        // Ctrl + Shift + E: Export Markdown Report
+        if (ctrlKey && e.shiftKey && (e.key === "E" || e.key === "e")) {
+            e.preventDefault();
+            exportMarkdownReport();
+            return;
+        }
+
+        // Alt + 1: Switch to Phase 1
+        if (e.altKey && e.key === "1") {
+            e.preventDefault();
+            const btn = document.querySelector(".tab-btn[data-tab='tab-phase1']");
+            if (btn) btn.click();
+            return;
+        }
+
+        // Alt + 2: Switch to Phase 2
+        if (e.altKey && e.key === "2") {
+            e.preventDefault();
+            const btn = document.querySelector(".tab-btn[data-tab='tab-phase2']");
+            if (btn) btn.click();
+            return;
+        }
+
+        // Esc: Close any open modal or dropdown
+        if (e.key === "Escape") {
+            ["rules-modal", "cfg-modal", "preflight-modal", "shortcuts-modal"].forEach(id => {
+                const el = document.getElementById(id);
+                if (el && el.style.display === "flex") {
+                    el.style.display = "none";
+                    document.body.style.overflow = "";
+                }
+            });
+            const drop = document.getElementById("export-dropdown-menu");
+            if (drop) drop.style.display = "none";
+        }
+    });
 }
 
-// Export these for the main analysis functions to call
-window.afterCodeAnalysis = afterCodeAnalysis;
-window.afterCircuitAnalysis = afterCircuitAnalysis;
-window.saveToHistory = saveToHistory;
-window.showToast = showToast;
-window.animateStatValue = animateStatValue;
-window.updateCharCounter = updateCharCounter;

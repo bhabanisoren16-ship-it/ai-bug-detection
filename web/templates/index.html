@@ -28,50 +28,41 @@
             </div>
         </div>
         <div class="header-badges">
-            <div class="kbd-hint" title="Keyboard Shortcuts: Ctrl+Enter=Analyze, Ctrl+Shift+F=Fix All, Ctrl+K=Clear, Ctrl+D=Diff, Ctrl+/=Review">
-                <span>⌨️</span> Shortcuts
-                <div class="kbd-tooltip">
-                    <div><kbd>Ctrl</kbd>+<kbd>Enter</kbd> — Run Analysis</div>
-                    <div><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> — Auto-Fix All</div>
-                    <div><kbd>Ctrl</kbd>+<kbd>K</kbd> — Clear Editor</div>
-                    <div><kbd>Ctrl</kbd>+<kbd>D</kbd> — Diff Compare</div>
-                    <div><kbd>Ctrl</kbd>+<kbd>/</kbd> — Code Review</div>
-                    <div><kbd>Ctrl</kbd>+<kbd>E</kbd> — Export SARIF</div>
-                    <div><kbd>Esc</kbd> — Close Modal</div>
-                </div>
-            </div>
+            <button id="btn-header-cfg" class="btn btn-secondary btn-sm" title="Interactive Control-Flow &amp; Data-Flow Taint Graph">
+                <span>🕸️</span> CFG &amp; Taint Graph
+            </button>
+            <button id="btn-header-preflight" class="btn btn-secondary btn-sm" title="Pre-Flight Baseline Sanity &amp; Fast-Fail Tracer Bullet">
+                <span>🚀</span> Tracer Bullet
+            </button>
             <button id="btn-header-rules" class="btn btn-secondary btn-sm" title="View Detection Rules &amp; Agans Book Maxims">
                 <span>📖</span> Rules Catalog
             </button>
-            <button id="btn-toggle-realtime" class="btn btn-secondary btn-sm realtime-btn" title="Toggle real-time analysis (auto-analyze while typing)">
-                <span id="realtime-icon">🔴</span> <span id="realtime-label">Live OFF</span>
+            <div class="dropdown-wrapper">
+                <button id="btn-export-menu" class="btn btn-secondary btn-sm" title="Export Telemetry &amp; Executive Reports">
+                    <span>📥</span> Export ▾
+                </button>
+                <div id="export-dropdown-menu" class="dropdown-menu" style="display: none;">
+                    <a href="javascript:void(0)" id="export-item-sarif" class="dropdown-item"><span>📋</span> Standard SARIF v2.1.0 (.sarif)</a>
+                    <a href="javascript:void(0)" id="export-item-md" class="dropdown-item"><span>📄</span> Markdown Audit Report (.md)</a>
+                    <a href="javascript:void(0)" id="export-item-diff" class="dropdown-item"><span>🛠️</span> Copy Unified Fix Diffs</a>
+                </div>
+            </div>
+            <button id="btn-header-shortcuts" class="btn btn-secondary btn-sm" title="Keyboard Shortcuts (Ctrl+/)">
+                <span>⌨️</span> Hotkeys
             </button>
-            <span class="pill-badge">SARIF v2.1.0 Ready</span>
             <span class="pill-badge neon-badge">
                 <span class="pulse-dot"></span> Engine Online
             </span>
-            <button id="btn-export-sarif" class="btn btn-secondary btn-sm">
-                <span>📥</span> Export SARIF
-            </button>
-            <button id="btn-toggle-theme" class="btn btn-secondary btn-sm theme-toggle-btn" title="Toggle Dark/Light Theme">
-                <span id="theme-icon">🌙</span>
-            </button>
         </div>
     </header>
 
-    <!-- Navigation Tabs -->
+    <!-- Navigation Tabs (Core Problem Statement) -->
     <nav class="nav-tabs">
         <button class="tab-btn active" data-tab="tab-phase1">
             <span class="tab-icon">💻</span> Phase 1: Software Code Debugging
         </button>
         <button class="tab-btn" data-tab="tab-phase2">
             <span class="tab-icon">🔌</span> Phase 2: Hardware &amp; Circuit Debugging
-        </button>
-        <button class="tab-btn" data-tab="tab-phase3">
-            <span class="tab-icon">🧪</span> Phase 3: AI Code Review
-        </button>
-        <button class="tab-btn" data-tab="tab-history">
-            <span class="tab-icon">📜</span> Session History
         </button>
     </nav>
 
@@ -88,31 +79,34 @@
                         <div class="panel-title">
                             <span>📝</span> Source Code Editor
                         </div>
-                        <div class="panel-actions" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-                            <button id="btn-sample-py" class="btn btn-secondary btn-sm">🐍 Python</button>
-                            <button id="btn-sample-c" class="btn btn-secondary btn-sm">⚙️ C/C++</button>
-                            <button id="btn-clear-editor" class="btn btn-secondary btn-sm" title="Clear editor (Ctrl+K)">🗑️ Clear</button>
-                            <button id="btn-copy-code" class="btn btn-secondary btn-sm" title="Copy code to clipboard">📋 Copy</button>
-                            <select id="language-selector" class="lang-select" title="Select language for analysis">
-                                <option value="auto">🔍 Auto-Detect</option>
-                                <option value="python">🐍 Python</option>
-                                <option value="c">⚙️ C/C++</option>
-                                <option value="javascript">🌐 JavaScript</option>
-                            </select>
+                        <div class="panel-actions">
+                            <button id="btn-sample-py" class="btn btn-secondary btn-sm sample-pill active-sample">Python</button>
+                            <button id="btn-sample-c" class="btn btn-secondary btn-sm sample-pill">C / C++</button>
+                            <button id="btn-open-file" class="btn btn-secondary btn-sm sample-pill" title="Upload source code file (.py, .c, .cpp, .rs, .js)">
+                                <span>📂</span> Open File
+                            </button>
+                            <input type="file" id="code-file-input" style="display: none;" accept=".py,.c,.cpp,.h,.rs,.js,.ts,.txt">
+                            <span id="code-file-badge" class="file-info-badge" style="display: none;"></span>
                         </div>
                     </div>
                     
-                    <div class="editor-wrapper" id="editor-wrapper-code">
+                    <div class="editor-wrapper" id="code-editor-wrapper">
                         <div id="code-gutter" class="line-numbers">1</div>
-                        <textarea id="code-editor" class="code-textarea" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="Paste C, Python, JavaScript code here...&#10;&#10;Keyboard shortcuts:&#10;  Ctrl+Enter → Analyze&#10;  Ctrl+Shift+F → Auto-Fix All&#10;  Ctrl+K → Clear&#10;  Ctrl+/ → Code Review"></textarea>
+                        <textarea id="code-editor" class="code-textarea" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="Paste C, Python, or Rust code here, or drag &amp; drop a file..."></textarea>
+                        <div id="code-drop-overlay" class="editor-drop-overlay" style="display: none;">
+                            <div class="drop-message">
+                                <span style="font-size: 32px;">📥</span>
+                                <strong>Drop Source File to Inspect</strong>
+                                <span style="font-size: 11px; opacity: 0.85;">Supports .py, .c, .cpp, .rs, .js</span>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="panel-footer">
-                        <span class="panel-footer-hint" id="editor-status">Supported: Memory Leaks · Use-After-Free · Division-by-Zero · Taint Flow · Off-by-One · SQL Injection</span>
+                        <span class="panel-footer-hint">Supported: Memory Leaks, Use-After-Free, Division-by-Zero, Taint Flow, Off-by-One</span>
                         <div class="panel-footer-actions">
-                            <span id="char-counter" class="char-counter">0 chars · 0 lines</span>
-                            <button id="btn-analyze-code" class="btn btn-primary">
-                                <span>⚡</span> Run Bug Detection <kbd class="btn-kbd">Ctrl+↵</kbd>
+                            <button id="btn-analyze-code" class="btn btn-primary" title="Shortcut: Ctrl+Enter / Cmd+Enter">
+                                <span>⚡</span> Run Bug Detection <span class="kbd-hint">Ctrl+↵</span>
                             </button>
                         </div>
                     </div>
@@ -124,17 +118,11 @@
                         <div class="panel-title">
                             <span>🎯</span> Detected Bugs &amp; Visual Highlights
                         </div>
-                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                            <button id="btn-autofix-all" class="btn btn-primary btn-sm" style="background: #15803d; border-color: #166534; font-size: 11px; padding: 4px 10px;">
-                                <span>⚡</span> Auto-Fix All <kbd class="btn-kbd">Ctrl+⇧F</kbd>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <button id="btn-autofix-all" class="btn btn-primary btn-sm" style="background: #15803d; border-color: #166534; font-size: 11px; padding: 4px 10px;" title="Shortcut: Ctrl+Shift+F">
+                                <span>⚡</span> Auto-Fix All Bugs <span class="kbd-hint">Ctrl+⇧+F</span>
                             </button>
-                            <select id="severity-filter" class="severity-select" title="Filter by severity">
-                                <option value="all">All Severities</option>
-                                <option value="CRITICAL">🔴 Critical</option>
-                                <option value="WARNING">🟡 Warning</option>
-                                <option value="INFO">🔵 Info</option>
-                            </select>
-                            <input id="result-search" class="result-search" type="text" placeholder="🔍 Search results..." title="Search diagnostic messages">
+                            <span style="font-size: 11px; color: var(--text-dim); text-transform: uppercase; font-weight: 600;">LSP &amp; SARIF</span>
                         </div>
                     </div>
 
@@ -158,11 +146,34 @@
                         </div>
                     </div>
 
+                    <!-- Diagnostic Search & Filter Toolbar -->
+                    <div class="diag-filter-bar">
+                        <div class="diag-search-wrapper">
+                            <input type="text" id="filter-code-search" class="diag-search-input" placeholder="🔍 Search bugs by keyword, line, variable, rule...">
+                            <button id="btn-clear-code-search" class="search-clear-btn" style="display: none;" title="Clear search">✕</button>
+                        </div>
+                        <div class="diag-filter-pills" id="code-filter-pills">
+                            <button class="filter-pill active" data-filter="all">All (<span id="filter-cnt-all">0</span>)</button>
+                            <button class="filter-pill pill-crit" data-filter="critical">Critical (<span id="filter-cnt-crit">0</span>)</button>
+                            <button class="filter-pill pill-warn" data-filter="warning">Warning (<span id="filter-cnt-warn">0</span>)</button>
+                            <button class="filter-pill pill-sec" data-filter="security">🛡️ Security (<span id="filter-cnt-sec">0</span>)</button>
+                            <button class="filter-pill pill-mem" data-filter="memory">💾 Memory (<span id="filter-cnt-mem">0</span>)</button>
+                        </div>
+                        <div class="diag-sort-wrapper">
+                            <select id="sort-code-select" class="diag-sort-select">
+                                <option value="priority">Sort: Hybrid Priority ($R_{total}$) ▾</option>
+                                <option value="line_asc">Sort: Line (1 → N)</option>
+                                <option value="line_desc">Sort: Line (N → 1)</option>
+                                <option value="severity">Sort: Severity (High → Low)</option>
+                            </select>
+                        </div>
+                    </div>
+
                     <!-- Diagnostics Scroll Area -->
                     <div id="code-results" class="results-scroll">
                         <div class="empty-state">
                             <div class="empty-icon">🔍</div>
-                            <p><strong>Ready for Inspection</strong><br>Click "Run Bug Detection" or press <kbd>Ctrl+Enter</kbd> to locate defect lines, causal taint trails, and generate automated fix patches.</p>
+                            <p><strong>Ready for Inspection</strong><br>Click "Run Bug Detection" to locate defect lines, causal taint trails, and generate automated fix patches.</p>
                         </div>
                     </div>
                 </div>
@@ -185,21 +196,32 @@
                             <button id="btn-sample-alu" class="btn btn-secondary btn-sm sample-pill active-sample" title="Load ALU Pipeline (STA Slack Violation &amp; Asynchronous CDC Crossing)">ALU (STA/CDC)</button>
                             <button id="btn-sample-loop" class="btn btn-secondary btn-sm sample-pill" title="Load Sequential Logic (Combinational Feedback Loop &amp; Floating Net ERC)">Loop (ERC)</button>
                             <button id="btn-sample-spice" class="btn btn-secondary btn-sm sample-pill" title="Load SPICE Power IR-Drop Voltage Droop &amp; Hardware Trojan Test Port">SPICE &amp; Security</button>
-                            <button id="btn-copy-netlist" class="btn btn-secondary btn-sm sample-pill" title="Copy netlist to clipboard">📋</button>
+                            <button id="btn-open-netlist" class="btn btn-secondary btn-sm sample-pill" title="Upload elaborated netlist JSON (.json, .sp, .v)">
+                                <span>📂</span> Open Netlist
+                            </button>
+                            <input type="file" id="netlist-file-input" style="display: none;" accept=".json,.sp,.v,.sv,.txt">
+                            <span id="netlist-file-badge" class="file-info-badge" style="display: none;"></span>
                         </div>
             
                     </div>
 
-                    <div class="editor-wrapper">
+                    <div class="editor-wrapper" id="netlist-editor-wrapper">
                         <div id="netlist-gutter" class="line-numbers">1</div>
-                        <textarea id="netlist-editor" class="code-textarea" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="Paste elaborated netlist JSON here..."></textarea>
+                        <textarea id="netlist-editor" class="code-textarea" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="Paste elaborated netlist JSON here, or drag &amp; drop a netlist..."></textarea>
+                        <div id="netlist-drop-overlay" class="editor-drop-overlay" style="display: none;">
+                            <div class="drop-message">
+                                <span style="font-size: 32px;">📥</span>
+                                <strong>Drop Netlist JSON to Inspect</strong>
+                                <span style="font-size: 11px; opacity: 0.85;">Supports .json, .sp, .v</span>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="panel-footer">
-                        <span class="panel-footer-hint">Supported: Setup/Hold Slack (STA), Clock Domain Crossing (CDC), Floating Pins, Power Drop, Hardware Trojans</span>
+                        <span class="panel-footer-hint">Supported: Setup/Hold Slack (STA), Clock Domain Crossing (CDC), Floating Pins, Power Drop</span>
                         <div class="panel-footer-actions">
-                            <button id="btn-analyze-circuit" class="btn btn-primary">
-                                <span>⚡</span> Verify Circuit Netlist
+                            <button id="btn-analyze-circuit" class="btn btn-primary" title="Shortcut: Ctrl+Enter / Cmd+Enter">
+                                <span>⚡</span> Verify Circuit Netlist <span class="kbd-hint">Ctrl+↵</span>
                             </button>
                         </div>
                     </div>
@@ -211,9 +233,9 @@
                         <div class="panel-title">
                             <span>🔬</span> 4-View Synchronized Cross-Probe
                         </div>
-                        <div style="display: flex; align-items: center; gap: 10px;">
-                            <button id="btn-autofix-circuit" class="btn btn-primary btn-sm" style="background: #15803d; border-color: #166534; font-size: 11px; padding: 4px 10px;">
-                                <span>⚡</span> Auto-Remediate Circuit
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <button id="btn-autofix-circuit" class="btn btn-primary btn-sm" style="background: #15803d; border-color: #166534; font-size: 11px; padding: 4px 10px;" title="Shortcut: Ctrl+Shift+F">
+                                <span>⚡</span> Auto-Remediate Circuit <span class="kbd-hint">Ctrl+⇧+F</span>
                             </button>
                             <span style="font-size: 11px; color: var(--text-dim); text-transform: uppercase; font-weight: 600;">RTL + Schematic + VCD + GDSII</span>
                         </div>
@@ -239,6 +261,27 @@
                         </div>
                     </div>
 
+                    <!-- Diagnostic Search & Filter Toolbar -->
+                    <div class="diag-filter-bar">
+                        <div class="diag-search-wrapper">
+                            <input type="text" id="filter-circ-search" class="diag-search-input" placeholder="🔍 Search violations by rule, net, clock, gate...">
+                            <button id="btn-clear-circ-search" class="search-clear-btn" style="display: none;" title="Clear search">✕</button>
+                        </div>
+                        <div class="diag-filter-pills" id="circ-filter-pills">
+                            <button class="filter-pill active" data-filter="all">All (<span id="filter-circ-cnt-all">0</span>)</button>
+                            <button class="filter-pill pill-crit" data-filter="critical">Timing (<span id="filter-circ-cnt-crit">0</span>)</button>
+                            <button class="filter-pill pill-warn" data-filter="warning">CDC (<span id="filter-circ-cnt-warn">0</span>)</button>
+                            <button class="filter-pill pill-violet" data-filter="violet_net">ERC / Floats (<span id="filter-circ-cnt-violet">0</span>)</button>
+                        </div>
+                        <div class="diag-sort-wrapper">
+                            <select id="sort-circ-select" class="diag-sort-select">
+                                <option value="priority">Sort: Priority ($R_{total}$) ▾</option>
+                                <option value="slack_asc">Sort: Worst Slack First</option>
+                                <option value="severity">Sort: Severity (Critical First)</option>
+                            </select>
+                        </div>
+                    </div>
+
                     <!-- Diagnostics Scroll Area -->
                     <div id="circuit-results" class="results-scroll">
                         <div class="empty-state">
@@ -248,156 +291,6 @@
                     </div>
                 </div>
 
-            </div>
-        </section>
-
-
-        <!-- ================= PHASE 3: AI CODE REVIEW ================= -->
-        <section id="tab-phase3" class="tab-panel">
-            <div class="split-view">
-
-                <!-- Left: Code Input for Review -->
-                <div class="panel-card">
-                    <div class="panel-header">
-                        <div class="panel-title">
-                            <span>🧪</span> Code Quality Analyzer
-                        </div>
-                        <div class="panel-actions" style="display:flex;gap:6px;align-items:center;">
-                            <button id="btn-sync-from-editor" class="btn btn-secondary btn-sm" title="Sync code from Phase 1 editor">⬇️ Sync from Editor</button>
-                        </div>
-                    </div>
-
-                    <div class="editor-wrapper">
-                        <div id="review-gutter" class="line-numbers">1</div>
-                        <textarea id="review-editor" class="code-textarea" spellcheck="false" autocomplete="off" placeholder="Paste code for quality review or click 'Sync from Editor'..."></textarea>
-                    </div>
-
-                    <!-- Diff Comparison Section -->
-                    <div class="diff-compare-section">
-                        <div class="diff-compare-header">
-                            <span>🔄</span> <strong>Before/After Diff Compare</strong>
-                            <button id="btn-diff-compare" class="btn btn-secondary btn-sm" title="Compare original vs patched (Ctrl+D)">Compare <kbd class="btn-kbd">Ctrl+D</kbd></button>
-                        </div>
-                        <textarea id="diff-patched-editor" class="code-textarea diff-textarea" spellcheck="false" autocomplete="off" placeholder="Paste patched/fixed version here for diff comparison..."></textarea>
-                    </div>
-
-                    <div class="panel-footer">
-                        <span class="panel-footer-hint">Cyclomatic Complexity · Maintainability Index · Code Smells · Duplication Detection</span>
-                        <div class="panel-footer-actions">
-                            <button id="btn-run-review" class="btn btn-primary">
-                                <span>🧪</span> Run Code Review <kbd class="btn-kbd">Ctrl+/</kbd>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Right: Review Results -->
-                <div class="panel-card">
-                    <div class="panel-header">
-                        <div class="panel-title">
-                            <span>📊</span> Quality Metrics &amp; Insights
-                        </div>
-                    </div>
-
-                    <!-- Quality Grade Dashboard -->
-                    <div id="quality-dashboard" class="quality-dashboard">
-                        <div class="quality-grade-card">
-                            <div class="quality-grade-label">Overall Grade</div>
-                            <div id="quality-grade" class="quality-grade-value">—</div>
-                            <div id="quality-score" class="quality-score-value"></div>
-                        </div>
-                        <div class="quality-metric-card">
-                            <div class="quality-metric-label">Cyclomatic Complexity</div>
-                            <div id="metric-complexity" class="quality-metric-value">—</div>
-                        </div>
-                        <div class="quality-metric-card">
-                            <div class="quality-metric-label">Maintainability Index</div>
-                            <div id="metric-mi" class="quality-metric-value">—</div>
-                        </div>
-                        <div class="quality-metric-card">
-                            <div class="quality-metric-label">Code Lines</div>
-                            <div id="metric-code-lines" class="quality-metric-value">—</div>
-                        </div>
-                        <div class="quality-metric-card">
-                            <div class="quality-metric-label">Comment Ratio</div>
-                            <div id="metric-comment" class="quality-metric-value">—</div>
-                        </div>
-                        <div class="quality-metric-card">
-                            <div class="quality-metric-label">Code Smells</div>
-                            <div id="metric-smells" class="quality-metric-value">—</div>
-                        </div>
-                        <div class="quality-metric-card">
-                            <div class="quality-metric-label">Duplicates</div>
-                            <div id="metric-dupes" class="quality-metric-value">—</div>
-                        </div>
-                    </div>
-
-                    <!-- Complexity Bar -->
-                    <div id="complexity-bar-section" style="display:none; padding: 12px 18px;">
-                        <div style="font-size:11px;font-weight:700;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">Complexity Level</div>
-                        <div class="complexity-bar-track">
-                            <div id="complexity-bar-fill" class="complexity-bar-fill"></div>
-                        </div>
-                        <div id="complexity-bar-label" style="font-size:11px;color:var(--text-dim);margin-top:3px;"></div>
-                    </div>
-
-                    <!-- Diff Output -->
-                    <div id="diff-output" class="diff-output" style="display:none;">
-                        <div class="diff-output-header">📊 Diff Analysis Results</div>
-                        <div id="diff-output-content"></div>
-                    </div>
-
-                    <!-- Smells & Issues List -->
-                    <div id="review-results" class="results-scroll">
-                        <div class="empty-state">
-                            <div class="empty-icon">🧪</div>
-                            <p><strong>Ready for Code Review</strong><br>Sync code from Phase 1 editor or paste code above, then click "Run Code Review" to get maintainability metrics and code smell detection.</p>
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-        </section>
-
-
-        <!-- ================= SESSION HISTORY ================= -->
-        <section id="tab-history" class="tab-panel">
-            <div class="history-panel">
-                <div class="panel-card history-card">
-                    <div class="panel-header">
-                        <div class="panel-title">
-                            <span>📜</span> Session Analysis History
-                        </div>
-                        <div style="display:flex;gap:8px;align-items:center;">
-                            <button id="btn-clear-history" class="btn btn-secondary btn-sm">🗑️ Clear History</button>
-                            <button id="btn-export-history" class="btn btn-secondary btn-sm">📥 Export JSON</button>
-                        </div>
-                    </div>
-                    <div id="history-timeline" class="history-timeline">
-                        <div class="empty-state">
-                            <div class="empty-icon">📜</div>
-                            <p><strong>No Analysis History Yet</strong><br>Run analysis in Phase 1 or Phase 2 to see your session history here with snapshots, bug counts, and timestamps.</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="panel-card history-snapshot-card">
-                    <div class="panel-header">
-                        <div class="panel-title">
-                            <span>🔭</span> Snapshot Viewer
-                        </div>
-                        <div id="snapshot-actions" style="display:none;gap:8px;align-items:center;">
-                            <button id="btn-restore-snapshot" class="btn btn-secondary btn-sm">🔄 Restore to Editor</button>
-                            <button id="btn-snapshot-diff" class="btn btn-secondary btn-sm">📊 Diff vs Current</button>
-                        </div>
-                    </div>
-                    <div id="snapshot-viewer" class="snapshot-viewer">
-                        <div class="empty-state">
-                            <div class="empty-icon">🔭</div>
-                            <p><strong>Select a History Entry</strong><br>Click on any history entry to view the full code snapshot and its detected bugs.</p>
-                        </div>
-                    </div>
-                </div>
             </div>
         </section>
 
@@ -486,7 +379,183 @@
         </div>
     </div>
 
-    <!-- ================= TOAST NOTIFICATION ================= -->
+    <!-- ================= 2. CFG & TAINT GRAPH MODAL ================= -->
+    <div id="cfg-modal" class="modal-backdrop" style="display: none;">
+        <div class="modal-dialog-xl">
+            <div class="modal-header">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <span style="font-size: 24px;">🕸️</span>
+                    <div>
+                        <div class="modal-title">Control-Flow (CFG) &amp; Data-Flow Taint (DFG) Graph IR</div>
+                        <div class="modal-subtitle">Structural Graph Decomposition · Taint Sinks &amp; Taint Sources · Ownership State Machine</div>
+                    </div>
+                </div>
+                <button id="btn-close-cfg-modal" class="modal-close-btn" title="Close (Esc)">✕</button>
+            </div>
+            <div class="modal-body">
+                <!-- Metrics Bar -->
+                <div class="cfg-metrics-bar">
+                    <div class="cfg-metric-item">
+                        <span class="cfg-metric-label">Graph Nodes</span>
+                        <span id="cfg-stat-nodes" class="cfg-metric-val">0</span>
+                    </div>
+                    <div class="cfg-metric-item">
+                        <span class="cfg-metric-label">Flow Edges</span>
+                        <span id="cfg-stat-edges" class="cfg-metric-val">0</span>
+                    </div>
+                    <div class="cfg-metric-item">
+                        <span class="cfg-metric-label">Cyclomatic Complexity</span>
+                        <span id="cfg-stat-complexity" class="cfg-metric-val" style="color: var(--color-cobalt);">0</span>
+                    </div>
+                    <div class="cfg-metric-item">
+                        <span class="cfg-metric-label">Hazards Detected</span>
+                        <span id="cfg-stat-hazards" class="cfg-metric-val" style="color: var(--color-critical);">0</span>
+                    </div>
+                    <div class="cfg-metric-item">
+                        <span class="cfg-metric-label">Taint Sources</span>
+                        <span id="cfg-stat-taints" class="cfg-metric-val" style="color: var(--color-warning);">0</span>
+                    </div>
+                </div>
+
+                <!-- Legend -->
+                <div class="cfg-legend-bar">
+                    <span class="legend-badge legend-entry">🟢 Entry / Exit</span>
+                    <span class="legend-badge legend-alloc">🔵 Memory Allocation</span>
+                    <span class="legend-badge legend-branch">🟡 Branch Decision</span>
+                    <span class="legend-badge legend-taint-src">🟣 Taint Source</span>
+                    <span class="legend-badge legend-hazard">🔴 Defect / Hazard Sink</span>
+                    <span style="font-size: 11px; color: var(--text-dim); margin-left: auto;">💡 Click any node to jump cursor to that source code line</span>
+                </div>
+
+                <!-- Interactive SVG Canvas -->
+                <div class="cfg-canvas-container" id="cfg-canvas-container">
+                    <svg id="cfg-svg-canvas" class="cfg-svg-canvas" width="100%" height="480"></svg>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="btn-footer-close-cfg" class="btn btn-secondary btn-sm">Close Graph</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 3. PRE-FLIGHT & TRACER BULLET MODAL ================= -->
+    <div id="preflight-modal" class="modal-backdrop" style="display: none;">
+        <div class="modal-dialog-xl">
+            <div class="modal-header">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <span style="font-size: 24px;">🚀</span>
+                    <div>
+                        <div class="modal-title">Pre-Flight Sanity Checker &amp; Pragmatic Tracer Bullet</div>
+                        <div class="modal-subtitle">Agans Rule 7 ("Check the Plug") · Fast-Fail Pipeline · Design-by-Contract Health</div>
+                    </div>
+                </div>
+                <button id="btn-close-preflight-modal" class="modal-close-btn" title="Close (Esc)">✕</button>
+            </div>
+            <div class="modal-body">
+                <!-- Action Header -->
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding: 12px 16px; background: var(--bg-gutter); border-radius: 8px;">
+                    <div>
+                        <strong>Fast-Fail Verification Pipeline</strong>
+                        <div style="font-size: 12px; color: var(--text-dim);">Validates basic assumptions, uninitialized wires, syntax contracts, and traces execution end-to-end.</div>
+                    </div>
+                    <button id="btn-run-preflight-now" class="btn btn-primary btn-sm">
+                        <span>⚡</span> Run Tracer Bullet Now
+                    </button>
+                </div>
+
+                <!-- Pipeline Stages -->
+                <div id="tracer-stages-container" class="tracer-stages-grid">
+                    <div class="tracer-stage-card" id="stage-card-1">
+                        <div class="stage-num">Stage 1</div>
+                        <div class="stage-name">Lexical &amp; Syntax Sanity</div>
+                        <div class="stage-desc">Verifies balanced delimiters, syntax contracts, and header declarations under Rule 7.</div>
+                        <div class="stage-status status-pending">Pending</div>
+                    </div>
+                    <div class="tracer-stage-card" id="stage-card-2">
+                        <div class="stage-num">Stage 2</div>
+                        <div class="stage-name">Design by Contract</div>
+                        <div class="stage-desc">Asserts pre-conditions, non-null assumptions, and divisor boundaries.</div>
+                        <div class="stage-status status-pending">Pending</div>
+                    </div>
+                    <div class="tracer-stage-card" id="stage-card-3">
+                        <div class="stage-num">Stage 3</div>
+                        <div class="stage-name">Hardware Power &amp; Net Plugs</div>
+                        <div class="stage-desc">Checks power rail connections, non-floating inputs, and clock domain definitions.</div>
+                        <div class="stage-status status-pending">Pending</div>
+                    </div>
+                    <div class="tracer-stage-card" id="stage-card-4">
+                        <div class="stage-num">Stage 4</div>
+                        <div class="stage-name">End-to-End Tracer Bullet</div>
+                        <div class="stage-desc">Pierces system architecture end-to-end with fast-feedback telemetry latency.</div>
+                        <div class="stage-status status-pending">Pending</div>
+                    </div>
+                </div>
+
+                <!-- Tracer Summary & Advice -->
+                <div id="tracer-results-box" style="margin-top: 18px; display: none;">
+                    <!-- Populated by JavaScript -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="btn-footer-close-preflight" class="btn btn-secondary btn-sm">Close Dashboard</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 4. KEYBOARD SHORTCUTS MODAL ================= -->
+    <div id="shortcuts-modal" class="modal-backdrop" style="display: none;">
+        <div class="modal-dialog-md">
+            <div class="modal-header">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <span style="font-size: 22px;">⌨️</span>
+                    <div>
+                        <div class="modal-title">Keyboard Shortcuts</div>
+                        <div class="modal-subtitle">High-Velocity Engineering Hotkeys</div>
+                    </div>
+                </div>
+                <button id="btn-close-shortcuts-modal" class="modal-close-btn" title="Close (Esc)">✕</button>
+            </div>
+            <div class="modal-body" style="padding: 20px;">
+                <table class="shortcuts-table">
+                    <tbody>
+                        <tr>
+                            <td><kbd>Ctrl</kbd> + <kbd>Enter</kbd></td>
+                            <td>Run Bug Detection (Phase 1) / Verify Netlist (Phase 2)</td>
+                        </tr>
+                        <tr>
+                            <td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd></td>
+                            <td>1-Click Auto-Fix All Bugs (Rule 9 Closed-Loop)</td>
+                        </tr>
+                        <tr>
+                            <td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>G</kbd></td>
+                            <td>Open Control-Flow (CFG) &amp; Taint Graph IR</td>
+                        </tr>
+                        <tr>
+                            <td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd></td>
+                            <td>Open Pre-Flight Sanity &amp; Tracer Bullet Dashboard</td>
+                        </tr>
+                        <tr>
+                            <td><kbd>Alt</kbd> + <kbd>1</kbd> / <kbd>Alt</kbd> + <kbd>2</kbd></td>
+                            <td>Switch between Phase 1 (Code) and Phase 2 (Circuit)</td>
+                        </tr>
+                        <tr>
+                            <td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>E</kbd></td>
+                            <td>Export Comprehensive Markdown Audit Report</td>
+                        </tr>
+                        <tr>
+                            <td><kbd>Esc</kbd></td>
+                            <td>Dismiss open dialogs, menus, and overlays</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button id="btn-footer-close-shortcuts" class="btn btn-secondary btn-sm">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Toast Notifications -->
     <div id="toast-container" class="toast-container"></div>
 
     <script src="/static/js/app.js?v=21.0"></script>

@@ -656,3 +656,221 @@ class CFGDFGAnalyzer:
         elif isinstance(call.func, ast.Attribute):
             return call.func.attr
         return ""
+
+
+def build_code_graph_ir(source_code: str, language: str = "python") -> Dict[str, Any]:
+    """
+    Extract a normalized Control-Flow (CFG) and Data-Flow/Taint (DFG) Graph IR
+    from source code for real-time visual graph rendering in the UI.
+
+    Identifies:
+    - Control Basic Blocks and Branching Edges
+    - Taint Sources -> Propagation -> Taint Sinks (DFG)
+    - Memory Allocation -> Deallocation -> Use-After-Free Transitions
+    - Zero-Divisor Hazard Edges
+    """
+    import re
+
+    lines = source_code.splitlines()
+    nodes: List[Dict[str, Any]] = []
+    edges: List[Dict[str, Any]] = []
+
+    taint_sources: Dict[str, str] = {}  # var -> node_id
+    alloc_vars: Dict[str, str] = {}     # var -> node_id
+    freed_vars: Dict[str, str] = {}     # var -> node_id
+    zero_vars: Dict[str, str] = {}      # var -> node_id
+
+    prev_node_id: Optional[str] = None
+    cyclomatic_complexity = 1
+    hazard_count = 0
+
+    for idx, raw_line in enumerate(lines):
+        line_num = idx + 1
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#") or stripped.startswith("//") or stripped.startswith("/*") or stripped.startswith("*"):
+            continue
+
+        node_id = f"node_L{line_num}"
+        node_type = "STATEMENT"
+        severity = "NORMAL"
+        detail = ""
+        var_name = ""
+
+        # Function header / Entry
+        if stripped.startswith("def ") or (("(" in stripped and ")" in stripped) and any(stripped.startswith(t) for t in ["void ", "int ", "char ", "float ", "double ", "bool ", "static "])):
+            node_type = "ENTRY"
+            label = stripped.split("(")[0] + "(...)"
+            detail = "Function Entry Point"
+
+        # Return / Exit
+        elif stripped.startswith("return"):
+            node_type = "EXIT"
+            label = stripped
+            detail = "Control Flow Exit"
+
+        # Branching (if, elif, else)
+        elif stripped.startswith("if ") or stripped.startswith("if(") or stripped.startswith("elif ") or stripped.startswith("else:"):
+            node_type = "BRANCH"
+            label = stripped
+            cyclomatic_complexity += 1
+            detail = "Conditional Branch Decision"
+
+        # Loops (for, while)
+        elif stripped.startswith("for ") or stripped.startswith("for(") or stripped.startswith("while ") or stripped.startswith("while("):
+            node_type = "LOOP"
+            label = stripped
+            cyclomatic_complexity += 1
+            detail = "Iteration Loop Header"
+
+        # Allocation
+        elif any(kw in stripped for kw in ["allocate_buffer(", "malloc(", "calloc(", "new "]):
+            node_type = "ALLOC"
+            parts = stripped.split("=")
+            if len(parts) >= 2:
+                var_name = parts[0].strip().split()[-1].lstrip("*")
+                alloc_vars[var_name] = node_id
+            label = stripped
+            detail = f"Memory Allocation: '{var_name}'"
+
+        # Deallocation / Free
+        elif any(kw in stripped for kw in ["free_buf(", "free(", "delete ", "close_fd("]):
+            node_type = "FREE"
+            label = stripped
+            severity = "WARNING"
+            detail = "Resource Deallocation"
+            for free_kw in ["free_buf(", "free(", "delete ", "close_fd("]:
+                if free_kw in stripped:
+                    start = stripped.index(free_kw) + len(free_kw)
+                    end = stripped.find(")", start)
+                    if end > start:
+                        freed_v = stripped[start:end].strip()
+                        freed_vars[freed_v] = node_id
+                        detail = f"Deallocation: '{freed_v}' released"
+                        if freed_v in alloc_vars:
+                            edges.append({
+                                "from": alloc_vars[freed_v],
+                                "to": node_id,
+                                "type": "lifecycle",
+                                "label": f"alloc -> free ({freed_v})"
+                            })
+
+        # Use-After-Free candidate
+        elif any(fv in stripped for fv in freed_vars.keys()) and not any(kw in stripped for kw in ["free(", "free_buf("]):
+            matched_fv = next(fv for fv in freed_vars.keys() if fv in stripped)
+            # check not reassigned
+            if not re.match(r'^\s*' + re.escape(matched_fv) + r'\s*=', stripped):
+                node_type = "USE_AFTER_FREE"
+                severity = "CRITICAL"
+                hazard_count += 1
+                label = stripped
+                detail = f"Hazard: Use-After-Free on '{matched_fv}'"
+                edges.append({
+                    "from": freed_vars[matched_fv],
+                    "to": node_id,
+                    "type": "hazard",
+                    "label": f"ILLEGAL DEREF: '{matched_fv}'"
+                })
+
+        # Taint Source
+        elif any(kw in stripped for kw in ["input(", "recv(", "request.args", "request.form", "sys.argv"]):
+            node_type = "TAINT_SRC"
+            severity = "WARNING"
+            parts = stripped.split("=")
+            if len(parts) >= 2:
+                var_name = parts[0].strip().split()[-1]
+                taint_sources[var_name] = node_id
+            label = stripped
+            detail = f"Untrusted External Input: '{var_name}'"
+
+        # Taint Sink
+        elif any(sink in stripped for sink in ["SELECT ", "INSERT ", "UPDATE ", "DELETE ", "exec(", "eval(", "os.system("]):
+            node_type = "TAINT_SINK"
+            label = stripped
+            detail = "Sensitive Execution Sink"
+            matched_taint = [t for t in taint_sources.keys() if t in stripped]
+            if matched_taint:
+                severity = "CRITICAL"
+                hazard_count += 1
+                detail = f"Hazard: Unsanitized Taint ({', '.join(matched_taint)}) reaches Sink"
+                for t in matched_taint:
+                    edges.append({
+                        "from": taint_sources[t],
+                        "to": node_id,
+                        "type": "taint_flow",
+                        "label": f"Taint Flow ({t})"
+                    })
+
+        # Zero divisor tracking
+        elif ("= 0" in stripped or "=0" in stripped) and "/" not in stripped:
+            parts = stripped.split("=")
+            if len(parts) >= 2:
+                var_name = parts[0].strip().split()[-1].lstrip("*")
+                val = parts[1].strip().rstrip(";").strip()
+                if val == "0":
+                    zero_vars[var_name] = node_id
+            node_type = "ASSIGN"
+            label = stripped
+            detail = f"Zero Assignment: '{var_name}' = 0"
+
+        # Division
+        elif "/" in stripped and "//" not in stripped and "/*" not in stripped:
+            node_type = "DIV_OP"
+            label = stripped
+            detail = "Arithmetic Division"
+            matched_zero = [zv for zv in zero_vars.keys() if re.search(r'/\s*' + re.escape(zv) + r'\b', stripped)]
+            if matched_zero:
+                severity = "CRITICAL"
+                hazard_count += 1
+                detail = f"Hazard: Division by Zero ({matched_zero[0]} == 0)"
+                edges.append({
+                    "from": zero_vars[matched_zero[0]],
+                    "to": node_id,
+                    "type": "hazard",
+                    "label": f"Zero Divisor: '{matched_zero[0]}'"
+                })
+
+        # General Assignment
+        elif "=" in stripped and not any(kw in stripped for kw in ["==", "!=", "<=", ">="]):
+            node_type = "ASSIGN"
+            label = stripped
+            detail = "Variable Assignment"
+
+        else:
+            node_type = "STATEMENT"
+            label = stripped
+            detail = "Execution Statement"
+
+        nodes.append({
+            "id": node_id,
+            "line": line_num,
+            "code": stripped,
+            "label": label[:40] + ("..." if len(label) > 40 else ""),
+            "type": node_type,
+            "severity": severity,
+            "detail": detail,
+            "var": var_name,
+        })
+
+        # Connect sequential control-flow
+        if prev_node_id:
+            edges.append({
+                "from": prev_node_id,
+                "to": node_id,
+                "type": "control",
+                "label": "next"
+            })
+        prev_node_id = node_id
+
+    return {
+        "nodes": nodes,
+        "edges": edges,
+        "metrics": {
+            "total_nodes": len(nodes),
+            "total_edges": len(edges),
+            "cyclomatic_complexity": cyclomatic_complexity,
+            "hazards_detected": hazard_count,
+            "taint_sources": len(taint_sources),
+            "allocations": len(alloc_vars),
+        }
+    }
+
