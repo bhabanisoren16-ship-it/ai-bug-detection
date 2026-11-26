@@ -144,6 +144,13 @@ class BugDiagnostic:
     agans_rule: str = ""
     agans_protocol: Optional[Dict[str, Any]] = None
 
+    # Modern 3-Tier Architecture & Hybrid Engine Extensions (Blueprint Guide)
+    ast_fingerprint: str = ""
+    llm_triage: Optional[Dict[str, Any]] = None
+    reproduction_test: Optional[Dict[str, Any]] = None
+    mutation_score: Optional[Dict[str, Any]] = None
+    quality_gate: Optional[Dict[str, Any]] = None
+
     def __post_init__(self):
         if not self.bug_id:
             # Generate deterministic UUID from artifact path + rule_id + location
@@ -151,6 +158,11 @@ class BugDiagnostic:
             if self.code_span:
                 seed += f":{self.code_span.file}:{self.code_span.start_line}"
             self.bug_id = str(uuid.uuid5(uuid.NAMESPACE_URL, seed))
+        if not self.ast_fingerprint:
+            # Section 6: Deterministic Fingerprinting (Hash normalized AST paths)
+            norm_target = self.message.split(":")[0].strip() if ":" in self.message else self.rule_id
+            raw = f"{self.phase}|{self.rule_id}|{norm_target}"
+            self.ast_fingerprint = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
         if not self.detected_at:
             self.detected_at = datetime.now(timezone.utc).isoformat()
         if not self.highlight_style and self.severity in SEVERITY_PALETTE:
@@ -182,6 +194,11 @@ class BugDiagnostic:
             "detected_at": self.detected_at,
             "agans_rule": self.agans_rule,
             "agans_protocol": self.agans_protocol or {},
+            "ast_fingerprint": self.ast_fingerprint,
+            "llm_triage": self.llm_triage or {},
+            "reproduction_test": self.reproduction_test or {},
+            "mutation_score": self.mutation_score or {},
+            "quality_gate": self.quality_gate or {},
         }
         if self.code_span:
             d["code_span"] = self.code_span.to_dict()

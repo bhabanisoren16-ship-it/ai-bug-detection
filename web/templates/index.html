@@ -11,7 +11,7 @@
     <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex, notranslate">
     <meta name="google" content="notranslate, nopagereadaloud">
     <title>AI Bug Detection &amp; Highlighting System</title>
-    <link rel="stylesheet" href="/static/css/style.css?v=23.0">
+    <link rel="stylesheet" href="/static/css/style.css?v=25.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -28,6 +28,9 @@
             </div>
         </div>
         <div class="header-badges">
+            <button id="btn-header-hybrid-arch" class="btn btn-secondary btn-sm" title="View 3-Tier Architecture Blueprint &amp; False-Positive Triage Loop">
+                <span>🏗️</span> 3-Tier Architecture
+            </button>
             <button id="btn-header-cfg" class="btn btn-secondary btn-sm" title="Interactive Control-Flow &amp; Data-Flow Taint Graph">
                 <span>🕸️</span> CFG &amp; Taint Graph
             </button>
@@ -50,6 +53,9 @@
             <button id="btn-header-shortcuts" class="btn btn-secondary btn-sm" title="Keyboard Shortcuts (Ctrl+/)">
                 <span>⌨️</span> Hotkeys
             </button>
+            <div id="quality-gate-pill" class="pill-badge" style="background: rgba(34, 197, 94, 0.15); color: #16a34a; border: 1px solid #22c55e; font-weight: 700; cursor: pointer;" title="CI/CD Quality Gate: Zero Critical Exploitable Defects Policy">
+                <span>🟢</span> PR Merge Ready
+            </div>
             <span class="pill-badge neon-badge">
                 <span class="pulse-dot"></span> Engine Online
             </span>
@@ -79,9 +85,12 @@
                         <div class="panel-title">
                             <span>📝</span> Source Code Editor
                         </div>
-                        <div class="panel-actions">
+                        <div class="panel-actions sample-btn-group">
                             <button id="btn-sample-py" class="btn btn-secondary btn-sm sample-pill active-sample">Python</button>
                             <button id="btn-sample-c" class="btn btn-secondary btn-sm sample-pill">C / C++</button>
+                            <button id="btn-sample-sqli" class="btn btn-secondary btn-sm sample-pill" title="Load Multi-File Taint &amp; SQLi Attack Vector">Taint / SQLi</button>
+                            <button id="btn-sample-race" class="btn btn-secondary btn-sm sample-pill" title="Load Concurrency &amp; Async Thread Data Race">Concurrency</button>
+                            <button id="btn-sample-secrets" class="btn btn-secondary btn-sm sample-pill" title="Load Leaked API Key &amp; Insecure Dockerfile IaC">Secrets &amp; IaC</button>
                             <button id="btn-open-file" class="btn btn-secondary btn-sm sample-pill" title="Upload source code file (.py, .c, .cpp, .rs, .js)">
                                 <span>📂</span> Open File
                             </button>
@@ -555,9 +564,156 @@
         </div>
     </div>
 
+    <!-- ================= 5. THREE-TIER HYBRID ARCHITECTURE MODAL ================= -->
+    <div id="hybrid-arch-modal" class="modal-backdrop" style="display: none;">
+        <div class="modal-dialog-lg" style="max-width: 960px;">
+            <div class="modal-header">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <span style="font-size: 24px;">🏗️</span>
+                    <div>
+                        <div class="modal-title">Three-Tier Hybrid Bug Detection Architecture</div>
+                        <div class="modal-subtitle">State-of-the-Art Static, Agentic AI &amp; Dynamic Verification Pipeline (Blueprint Guide)</div>
+                    </div>
+                </div>
+                <button id="btn-close-hybrid-modal" class="modal-close-btn" title="Close (Esc)">✕</button>
+            </div>
+            <div class="modal-body" style="padding: 20px; max-height: 75vh; overflow-y: auto;">
+                
+                <!-- Section 1: End-to-End System Flowchart (Figure 1) -->
+                <div class="blueprint-section">
+                    <h3 style="font-size: 14px; font-weight: 800; color: var(--color-cobalt); margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
+                        <span>📊</span> Figure 1: End-to-End Bug Detection Pipeline
+                    </h3>
+                    <div class="arch-flow-grid">
+                        <div class="arch-flow-step">
+                            <div class="step-num">1</div>
+                            <strong>Ingestion</strong>
+                            <p>Web Editor, GitHub PR Webhooks, and CLI scanners push commits.</p>
+                        </div>
+                        <div class="arch-flow-arrow">➔</div>
+                        <div class="arch-flow-step">
+                            <div class="step-num">2</div>
+                            <strong>API &amp; Queue</strong>
+                            <p>Redis task workers decouple scanning from user interaction.</p>
+                        </div>
+                        <div class="arch-flow-arrow">➔</div>
+                        <div class="arch-flow-step">
+                            <div class="step-num">3</div>
+                            <strong>Sandbox VM</strong>
+                            <p>Ephemeral, network-isolated containers with strict memory/CPU quotas.</p>
+                        </div>
+                        <div class="arch-flow-arrow">➔</div>
+                        <div class="arch-flow-step">
+                            <div class="step-num">4</div>
+                            <strong>AST Index</strong>
+                            <p>Tree-sitter &amp; LSP symbol call graphs for cross-file reachability.</p>
+                        </div>
+                    </div>
+
+                    <div class="pipeline-stages-cards">
+                        <div class="p-stage-card stage-1">
+                            <div class="p-stage-title"><span>⚡</span> Stage 1: Fast Deterministic Scan</div>
+                            <ul>
+                                <li>Semgrep, linters &amp; AST rule matching</li>
+                                <li>Shannon entropy API keys &amp; secret scanning</li>
+                                <li>Dockerfile &amp; Terraform IaC rules</li>
+                                <li>Unified SARIF v2.1.0 normalization</li>
+                            </ul>
+                        </div>
+                        <div class="p-stage-card stage-2">
+                            <div class="p-stage-title"><span>🤖</span> Stage 2: AI + Flow &amp; Agentic Triage</div>
+                            <ul>
+                                <li>Cross-file taint analysis &amp; call graphs</li>
+                                <li>Specialized agents (Security, Concurrency, Logic)</li>
+                                <li>Figure 2 False-Positive reachability check</li>
+                                <li>Suppression of unreachable alerts</li>
+                            </ul>
+                        </div>
+                        <div class="p-stage-card stage-3">
+                            <div class="p-stage-title"><span>🧪</span> Stage 3: Dynamic Verification &amp; Autofix</div>
+                            <ul>
+                                <li>Automated reproduction test synthesis</li>
+                                <li>Coverage-guided fuzzing (1000 iter stress)</li>
+                                <li>Synthetic mutation testing kill-rate</li>
+                                <li>Agans Rule 9 closed-loop verification</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 2: False-Positive Filtering Loop (Figure 2) -->
+                <div class="blueprint-section" style="margin-top: 18px;">
+                    <h3 style="font-size: 14px; font-weight: 800; color: #b45309; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
+                        <span>⚖️</span> Figure 2: False-Positive Triage &amp; Patch Verification Loop
+                    </h3>
+                    <div class="triage-loop-diagram">
+                        <div class="loop-box raw-box">
+                            <strong>Raw Alerts</strong>
+                            <span>Candidate SARIF findings from Stage 1</span>
+                        </div>
+                        <div class="loop-arrow">➔</div>
+                        <div class="loop-box llm-box">
+                            <strong>LLM Agent Triage</strong>
+                            <span>Call-graph reachability &amp; exploitability audit</span>
+                        </div>
+                        <div class="loop-arrow">➔</div>
+                        <div class="loop-decision">
+                            <div class="decision-diamond">Valid Bug?</div>
+                            <div class="decision-branches">
+                                <div class="branch-no">
+                                    <span class="branch-label">No (Unreachable)</span>
+                                    <div class="action-suppress">
+                                        <strong>Suppress &amp; Log</strong>
+                                        <p>Eliminates alert fatigue silently.</p>
+                                    </div>
+                                </div>
+                                <div class="branch-yes">
+                                    <span class="branch-label">Yes (Reachable)</span>
+                                    <div class="action-verify">
+                                        <strong>Verify &amp; Report</strong>
+                                        <p>1. Generate failing repro test<br>2. Build &amp; test minimal patch<br>3. Post verified alert &amp; quality gate</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 3: Non-Negotiable Platform Security Safeguards (Section 6) -->
+                <div class="blueprint-section" style="margin-top: 18px;">
+                    <h3 style="font-size: 14px; font-weight: 800; color: #15803d; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;">
+                        <span>🛡️</span> Section 6: Non-Negotiable Platform Security Controls
+                    </h3>
+                    <div class="security-controls-grid">
+                        <div class="sec-control-item">
+                            <strong>1. Ephemeral Isolation</strong>
+                            <p>Parsers, compilers, and fuzzers execute in short-lived containers destroyed post-job. Read-only root filesystem and 0 internet egress.</p>
+                        </div>
+                        <div class="sec-control-item">
+                            <strong>2. Zero-Retention AI Endpoints</strong>
+                            <p>LLM triage calls routed exclusively under enterprise agreements guaranteeing zero model training and zero data retention.</p>
+                        </div>
+                        <div class="sec-control-item">
+                            <strong>3. Resource Quotas</strong>
+                            <p>Cap file sizes (2MB), AST depth, and container execution time (10s) to prevent denial-of-service via adversarial input.</p>
+                        </div>
+                        <div class="sec-control-item">
+                            <strong>4. Deterministic AST Fingerprinting</strong>
+                            <p>Hash normalized AST paths (SHA-256) rather than line numbers so shifting code lines do not re-trigger previously resolved warnings.</p>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+            <div class="modal-footer">
+                <button id="btn-footer-close-hybrid" class="btn btn-secondary btn-sm">Close Blueprint</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Floating Toast Notifications -->
     <div id="toast-container" class="toast-container"></div>
 
-    <script src="/static/js/app.js?v=23.0"></script>
+    <script src="/static/js/app.js?v=25.0"></script>
 </body>
 </html>
