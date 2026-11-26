@@ -719,15 +719,19 @@ class AgansClosedLoopVerifier:
     @classmethod
     def apply_patch(cls, original_source: str, patch_code_or_diff: str) -> str:
         """Apply replacement code or unified diff to produce modified source."""
-        # If the patch is already complete replacement source code:
-        if "\n" in patch_code_or_diff and not patch_code_or_diff.startswith("---") and not patch_code_or_diff.startswith("-"):
+        patch_lines = patch_code_or_diff.splitlines()
+
+        # If the patch is already complete replacement source code (and not a diff):
+        has_diff_markers = any(
+            l.startswith(("-", "+", "@@")) for l in patch_lines if not l.startswith(("---", "+++"))
+        )
+        if not has_diff_markers and "\n" in patch_code_or_diff:
             # Check if it looks like a full snippet or single line
-            if len(patch_code_or_diff.splitlines()) >= len(original_source.splitlines()) * 0.7:
+            if len(patch_lines) >= len(original_source.splitlines()) * 0.7:
                 return patch_code_or_diff
 
         # If it's a replacement string or line substitution:
         lines = original_source.splitlines()
-        patch_lines = patch_code_or_diff.splitlines()
 
         # Find target line from deletion markers in unified diff
         raw_del = [l[1:] for l in patch_lines if l.startswith("-") and not l.startswith("---")]

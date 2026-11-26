@@ -584,10 +584,11 @@ body.theme-cyberpunk .badge-security {
 .sample-btn-group {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   flex-wrap: nowrap !important;
   overflow-x: auto;
   max-width: 100%;
+  scrollbar-width: none;
 }
 
 .sample-btn-group::-webkit-scrollbar {
@@ -597,10 +598,27 @@ body.theme-cyberpunk .badge-security {
 .sample-pill {
   white-space: nowrap !important;
   font-size: 11px !important;
-  padding: 4px 9px !important;
+  padding: 4px 10px !important;
   font-weight: 600;
-  border-radius: 5px;
+  border-radius: 6px;
   flex-shrink: 0;
+  letter-spacing: -0.01em;
+}
+
+.btn-verify-fix {
+  font-weight: 700 !important;
+  font-size: 11px !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: all 0.15s ease-in-out;
+}
+
+.btn-verify-fix:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
 }
 
 body.theme-cyberpunk .btn-secondary.active-sample {
@@ -1408,12 +1426,30 @@ body.theme-cyberpunk .agans-section-text {
     flex-wrap: wrap;
   }
 
-  .panel-actions .btn {
+  .panel-actions:not(.sample-btn-group) .btn {
     flex: 1 1 calc(50% - 6px);
     justify-content: center;
     font-size: 11px;
     padding: 6px 8px;
     min-height: 34px;
+  }
+
+  .panel-actions.sample-btn-group {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+    gap: 6px;
+    padding-bottom: 2px;
+  }
+
+  .panel-actions.sample-btn-group .btn,
+  .panel-actions.sample-btn-group .sample-pill {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    font-size: 11px !important;
+    padding: 5px 9px !important;
   }
 
   /* Auto-Fix Header Actions on Right Card */

@@ -1454,7 +1454,7 @@ async function verifyFix(btn) {
     const currentCode = editor.value;
 
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner"></span> Verifying Fix...';
+    btn.innerHTML = '<span class="spinner"></span> Verifying Fix (Rule 9)...';
 
     try {
         const res = await fetch("/api/verify-fix", {
@@ -1491,9 +1491,19 @@ async function verifyFix(btn) {
                     gutter.textContent = numbers;
                 }
             }
-            btn.innerHTML = '<span>✅</span> Verified Clean';
+            btn.innerHTML = '<span>✅</span> Verified Clean (Rule 9)';
             btn.classList.remove("btn-secondary");
             btn.classList.add("btn-primary");
+            btn.disabled = true;
+
+            showToast(`Defect ${ruleId} verified clean under Agans Rule 9!`, "success");
+
+            // Decrement remaining bug counter in stats bar for instant UI feedback
+            const statTotal = document.getElementById("stat-code-total");
+            if (statTotal) {
+                const cur = parseInt(statTotal.textContent, 10) || 0;
+                statTotal.textContent = Math.max(0, cur - 1);
+            }
         } else {
             if (statusBox) {
                 statusBox.innerHTML = `
@@ -1503,12 +1513,13 @@ async function verifyFix(btn) {
                 `;
             }
             btn.disabled = false;
-            btn.innerHTML = '<span>⚡</span> Retry Fix';
+            btn.innerHTML = '<span>⚡</span> Retry Fix (Rule 9)';
+            showToast("Verification failed: " + (data.message || "Regression detected"), "error");
         }
     } catch (err) {
-        alert("Verification failed: " + err.message);
+        showToast("Verification error: " + err.message, "error");
         btn.disabled = false;
-        btn.innerHTML = '<span>⚡</span> Apply Fix &amp; Verify';
+        btn.innerHTML = '<span>⚡</span> Apply Fix &amp; Verify (Rule 9)';
     }
 }
 
@@ -2123,10 +2134,78 @@ function initCfgModal() {
 }
 
 async function loadCfgGraph() {
-    const editor = document.getElementById("code-editor");
-    const code = editor ? editor.value : "";
+    const activeTab = document.querySelector(".tab-btn.active");
+    const isPhase2 = activeTab && activeTab.dataset.tab === "tab-phase2";
     const svg = document.getElementById("cfg-svg-canvas");
     if (!svg) return;
+
+    if (isPhase2) {
+        svg.innerHTML = `
+            <text x="50%" y="50%" text-anchor="middle" font-size="14" fill="#94a3b8" font-family="Inter, sans-serif">
+                ⚡ Constructing Circuit Netlist Hypergraph &amp; Logic Cones...
+            </text>
+        `;
+        const netlistEditor = document.getElementById("netlist-editor");
+        let netlist = null;
+        try {
+            netlist = JSON.parse(netlistEditor.value);
+        } catch (e) {
+            netlist = SAMPLE_NETLIST_ALU;
+        }
+
+        const gates = netlist.gates || {};
+        const nets = netlist.nets || [];
+        const timingPaths = netlist.timing_paths || [];
+        const powerNodes = netlist.power_nodes || [];
+
+        const nodes = [];
+        const edges = [];
+        const gateKeys = Object.keys(gates);
+
+        gateKeys.forEach((k) => {
+            const g = gates[k];
+            const isFF = (g.type || "").includes("FF") || (g.type || "").includes("DFF");
+            nodes.push({
+                id: g.id || k,
+                label: `${g.id || k} [${g.type || 'GATE'}]`,
+                type: isFF ? "BRANCH" : "OPERATION",
+                details: `Clock: ${g.clock_domain || 'ASYNC'} | Delay: ${g.delay_ns !== undefined ? g.delay_ns + 'ns' : 'N/A'}`
+            });
+        });
+
+        // Add nets as edges
+        nets.forEach((n) => {
+            const drivers = n.drivers || [];
+            const sinks = n.sinks || [];
+            drivers.forEach(d => {
+                sinks.forEach(s => {
+                    const isHazard = timingPaths.some(tp => (tp.startpoint === d && tp.endpoint === s) || (tp.path && tp.path.includes(d) && tp.path.includes(s)));
+                    edges.push({
+                        from: d,
+                        to: s,
+                        type: isHazard ? "hazard" : "control",
+                        label: isHazard ? `STA Hazard: ${n.name}` : n.name
+                    });
+                });
+            });
+        });
+
+        // Metrics
+        const hazardsCount = timingPaths.filter(tp => (tp.slack_ns !== undefined && tp.slack_ns < 0) || (tp.actual_delay_ns > tp.required_delay_ns)).length;
+        const clockDomains = new Set(gateKeys.map(k => gates[k].clock_domain).filter(Boolean)).size;
+
+        document.getElementById("cfg-stat-nodes").textContent = nodes.length;
+        document.getElementById("cfg-stat-edges").textContent = edges.length;
+        document.getElementById("cfg-stat-complexity").textContent = clockDomains || 1;
+        document.getElementById("cfg-stat-hazards").textContent = hazardsCount;
+        document.getElementById("cfg-stat-taints").textContent = powerNodes.length;
+
+        renderCfgGraph({ nodes, edges });
+        return;
+    }
+
+    const editor = document.getElementById("code-editor");
+    const code = editor ? editor.value : "";
 
     svg.innerHTML = `
         <text x="50%" y="50%" text-anchor="middle" font-size="14" fill="#94a3b8" font-family="Inter, sans-serif">
@@ -2379,12 +2458,23 @@ async function runPreflightTracer() {
         const plugData = await resPlug.json();
         const tracerData = await resTracer.json();
 
+        // Extract granular stage results from tracer pipeline
+        const stage1 = tracerData.stages ? tracerData.stages.find(s => s.stage_id === "STAGE_1_AST") : null;
+        const stage2 = tracerData.stages ? tracerData.stages.find(s => s.stage_id === "STAGE_2_DBC") : null;
+        const stage3 = tracerData.stages ? tracerData.stages.find(s => s.stage_id === "STAGE_3_DATAFLOW") : null;
+        const stage4 = tracerData.stages ? tracerData.stages.find(s => s.stage_id === "STAGE_4_CIRCUIT") : null;
+
+        const s1Pass = plugData.status === "PASS" && (!stage1 || stage1.status === "PASS");
+        const s2Pass = !stage2 || stage2.status === "PASS";
+        const s3Pass = !netlist ? (!stage3 || stage3.status === "PASS") : (!stage4 || stage4.status === "PASS");
+        const s4Pass = tracerData.target_hit && s1Pass && s2Pass;
+
         // Update stages
         const stages = [
-            { id: 1, pass: plugData.status === "PASS", text: plugData.status === "PASS" ? "Verified Clean" : `${plugData.sanity_issues_count || 1} Sanity Flag(s)` },
-            { id: 2, pass: tracerData.success, text: tracerData.success ? "Contracts Valid" : "Violations Detected" },
-            { id: 3, pass: !netlist || (plugData.status === "PASS"), text: "Power & Nets Wired" },
-            { id: 4, pass: tracerData.success, text: `Lat: ${tracerData.total_duration_ms || 1.2} ms` }
+            { id: 1, pass: s1Pass, text: s1Pass ? "Verified Clean" : `${plugData.sanity_issues_count || 1} Sanity Flag(s)` },
+            { id: 2, pass: s2Pass, text: s2Pass ? "Contracts Valid" : "Violations Detected" },
+            { id: 3, pass: s3Pass, text: s3Pass ? "Power & Nets Wired" : "Topology Hazards" },
+            { id: 4, pass: s4Pass, text: s4Pass ? `Lat: ${tracerData.total_duration_ms || 1.2} ms` : "Trace Failed" }
         ];
 
         stages.forEach(s => {
@@ -2401,17 +2491,47 @@ async function runPreflightTracer() {
 
         if (resultsBox) {
             resultsBox.style.display = "block";
-            resultsBox.innerHTML = `
-                <div style="padding: 14px 18px; background: #f0fdf4; border: 1.5px solid #10b981; border-radius: 8px; font-size: 13px; color: #065f46;">
-                    <div style="font-weight: 800; font-size: 14px; margin-bottom: 4px;">
-                        🎯 Fast-Fail Tracer Bullet Completed in ${tracerData.total_duration_ms || 1.2} ms
+            if (s4Pass) {
+                resultsBox.innerHTML = `
+                    <div style="padding: 14px 18px; background: #f0fdf4; border: 1.5px solid #10b981; border-radius: 8px; font-size: 13px; color: #065f46;">
+                        <div style="font-weight: 800; font-size: 14px; margin-bottom: 4px;">
+                            🎯 Fast-Fail Tracer Bullet Completed in ${tracerData.total_duration_ms || 1.2} ms
+                        </div>
+                        <div>${escapeHtml(tracerData.summary || "All baseline architectural contracts and pre-flight plugs certified.")}</div>
+                        <div style="margin-top: 8px; font-size: 11px; opacity: 0.9; color: #047857;">
+                            💡 <strong>The Pragmatic Programmer Tip 34:</strong> <em>Don't program by coincidence. Rely only on reliable things and prove contracts with fast tracer feedback.</em>
+                        </div>
                     </div>
-                    <div>${escapeHtml(tracerData.summary || "All baseline architectural contracts and pre-flight plugs certified.")}</div>
-                    <div style="margin-top: 8px; font-size: 11px; opacity: 0.9; color: #047857;">
-                        💡 <strong>The Pragmatic Programmer Tip 34:</strong> <em>Don't program by coincidence. Rely only on reliable things and prove contracts with fast tracer feedback.</em>
+                `;
+            } else {
+                const issues = [];
+                if (plugData.issues && plugData.issues.length) {
+                    issues.push(...plugData.issues.map(it => `Rule 7 Plug Flag: ${it}`));
+                }
+                if (stage2 && stage2.output_summary && stage2.status !== "PASS") {
+                    issues.push(`DbC Contract Violation: ${stage2.output_summary}`);
+                }
+                if (!issues.length && tracerData.summary) {
+                    issues.push(tracerData.summary);
+                }
+
+                resultsBox.innerHTML = `
+                    <div style="padding: 14px 18px; background: #fef2f2; border: 1.5px solid #ef4444; border-radius: 8px; font-size: 13px; color: #991b1b;">
+                        <div style="font-weight: 800; font-size: 14px; margin-bottom: 4px; display: flex; align-items: center; gap: 8px;">
+                            <span>⚠️</span> Architectural &amp; Contract Violations Discovered (${tracerData.total_duration_ms || 1.2} ms)
+                        </div>
+                        <div style="font-size: 12px; margin-bottom: 8px; font-weight: 600;">
+                            ${escapeHtml(tracerData.summary || "Fast tracer bullet illuminated contract failures along the critical execution path.")}
+                        </div>
+                        <ul style="margin: 0 0 10px 18px; padding: 0; font-size: 12px; line-height: 1.6;">
+                            ${issues.map(iss => `<li>${escapeHtml(iss)}</li>`).join("")}
+                        </ul>
+                        <div style="font-size: 11px; opacity: 0.9; color: #b91c1c; border-top: 1px dashed #fca5a5; padding-top: 6px;">
+                            💡 <strong>The Pragmatic Programmer Tip 37 (Design by Contract):</strong> <em>Use preconditions to guard against zero divisors and taint vulnerabilities before execution continues.</em>
+                        </div>
                     </div>
-                </div>
-            `;
+                `;
+            }
         }
 
         showToast("Tracer bullet executed successfully!", "success");

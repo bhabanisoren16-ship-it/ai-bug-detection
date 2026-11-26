@@ -11,7 +11,7 @@
     <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex, notranslate">
     <meta name="google" content="notranslate, nopagereadaloud">
     <title>AI Bug Detection &amp; Highlighting System</title>
-    <link rel="stylesheet" href="/static/css/style.css?v=22.0">
+    <link rel="stylesheet" href="/static/css/style.css?v=23.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -193,9 +193,9 @@
                             <span>📐</span> Netlist Console
                         </div>
                         <div class="panel-actions sample-btn-group">
-                            <button id="btn-sample-alu" class="btn btn-secondary btn-sm sample-pill active-sample" title="Load ALU Pipeline (STA Slack Violation &amp; Asynchronous CDC Crossing)">ALU (STA/CDC)</button>
-                            <button id="btn-sample-loop" class="btn btn-secondary btn-sm sample-pill" title="Load Sequential Logic (Combinational Feedback Loop &amp; Floating Net ERC)">Loop (ERC)</button>
-                            <button id="btn-sample-spice" class="btn btn-secondary btn-sm sample-pill" title="Load SPICE Power IR-Drop Voltage Droop &amp; Hardware Trojan Test Port">SPICE &amp; Security</button>
+                            <button id="btn-sample-alu" class="btn btn-secondary btn-sm sample-pill active-sample" title="Load ALU Pipeline (STA Slack Violation &amp; Asynchronous CDC Crossing)">ALU Pipeline (STA/CDC)</button>
+                            <button id="btn-sample-loop" class="btn btn-secondary btn-sm sample-pill" title="Load Sequential Logic (Combinational Feedback Loop &amp; Floating Net ERC)">Sequential Loop (ERC)</button>
+                            <button id="btn-sample-spice" class="btn btn-secondary btn-sm sample-pill" title="Load SPICE Power IR-Drop Voltage Droop &amp; Hardware Trojan Test Port">SPICE Power &amp; Security</button>
                             <button id="btn-open-netlist" class="btn btn-secondary btn-sm sample-pill" title="Upload elaborated netlist JSON (.json, .sp, .v)">
                                 <span>📂</span> Open Netlist
                             </button>
@@ -275,7 +275,7 @@
                         </div>
                         <div class="diag-sort-wrapper">
                             <select id="sort-circ-select" class="diag-sort-select">
-                                <option value="priority">Sort: Priority (R-Total) ▾</option>
+                                <option value="priority">Sort: Hybrid Priority (R-Total) ▾</option>
                                 <option value="slack_asc">Sort: Worst Slack First</option>
                                 <option value="severity">Sort: Severity (Critical First)</option>
                             </select>
@@ -558,6 +558,6 @@
     <!-- Floating Toast Notifications -->
     <div id="toast-container" class="toast-container"></div>
 
-    <script src="/static/js/app.js?v=22.0"></script>
+    <script src="/static/js/app.js?v=23.0"></script>
 </body>
 </html>
