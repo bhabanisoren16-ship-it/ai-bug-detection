@@ -11,7 +11,7 @@
     <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex, notranslate">
     <meta name="google" content="notranslate, nopagereadaloud">
     <title>AI Bug Detection &amp; Highlighting System</title>
-    <link rel="stylesheet" href="/static/css/style.css?v=20.0">
+    <link rel="stylesheet" href="/static/css/style.css?v=21.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -28,8 +28,23 @@
             </div>
         </div>
         <div class="header-badges">
+            <div class="kbd-hint" title="Keyboard Shortcuts: Ctrl+Enter=Analyze, Ctrl+Shift+F=Fix All, Ctrl+K=Clear, Ctrl+D=Diff, Ctrl+/=Review">
+                <span>⌨️</span> Shortcuts
+                <div class="kbd-tooltip">
+                    <div><kbd>Ctrl</kbd>+<kbd>Enter</kbd> — Run Analysis</div>
+                    <div><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> — Auto-Fix All</div>
+                    <div><kbd>Ctrl</kbd>+<kbd>K</kbd> — Clear Editor</div>
+                    <div><kbd>Ctrl</kbd>+<kbd>D</kbd> — Diff Compare</div>
+                    <div><kbd>Ctrl</kbd>+<kbd>/</kbd> — Code Review</div>
+                    <div><kbd>Ctrl</kbd>+<kbd>E</kbd> — Export SARIF</div>
+                    <div><kbd>Esc</kbd> — Close Modal</div>
+                </div>
+            </div>
             <button id="btn-header-rules" class="btn btn-secondary btn-sm" title="View Detection Rules &amp; Agans Book Maxims">
                 <span>📖</span> Rules Catalog
+            </button>
+            <button id="btn-toggle-realtime" class="btn btn-secondary btn-sm realtime-btn" title="Toggle real-time analysis (auto-analyze while typing)">
+                <span id="realtime-icon">🔴</span> <span id="realtime-label">Live OFF</span>
             </button>
             <span class="pill-badge">SARIF v2.1.0 Ready</span>
             <span class="pill-badge neon-badge">
@@ -38,16 +53,25 @@
             <button id="btn-export-sarif" class="btn btn-secondary btn-sm">
                 <span>📥</span> Export SARIF
             </button>
+            <button id="btn-toggle-theme" class="btn btn-secondary btn-sm theme-toggle-btn" title="Toggle Dark/Light Theme">
+                <span id="theme-icon">🌙</span>
+            </button>
         </div>
     </header>
 
-    <!-- Navigation Tabs (Core Problem Statement) -->
+    <!-- Navigation Tabs -->
     <nav class="nav-tabs">
         <button class="tab-btn active" data-tab="tab-phase1">
             <span class="tab-icon">💻</span> Phase 1: Software Code Debugging
         </button>
         <button class="tab-btn" data-tab="tab-phase2">
             <span class="tab-icon">🔌</span> Phase 2: Hardware &amp; Circuit Debugging
+        </button>
+        <button class="tab-btn" data-tab="tab-phase3">
+            <span class="tab-icon">🧪</span> Phase 3: AI Code Review
+        </button>
+        <button class="tab-btn" data-tab="tab-history">
+            <span class="tab-icon">📜</span> Session History
         </button>
     </nav>
 
@@ -64,22 +88,31 @@
                         <div class="panel-title">
                             <span>📝</span> Source Code Editor
                         </div>
-                        <div class="panel-actions">
-                            <button id="btn-sample-py" class="btn btn-secondary btn-sm">Load Python Sample</button>
-                            <button id="btn-sample-c" class="btn btn-secondary btn-sm">Load C Sample</button>
+                        <div class="panel-actions" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                            <button id="btn-sample-py" class="btn btn-secondary btn-sm">🐍 Python</button>
+                            <button id="btn-sample-c" class="btn btn-secondary btn-sm">⚙️ C/C++</button>
+                            <button id="btn-clear-editor" class="btn btn-secondary btn-sm" title="Clear editor (Ctrl+K)">🗑️ Clear</button>
+                            <button id="btn-copy-code" class="btn btn-secondary btn-sm" title="Copy code to clipboard">📋 Copy</button>
+                            <select id="language-selector" class="lang-select" title="Select language for analysis">
+                                <option value="auto">🔍 Auto-Detect</option>
+                                <option value="python">🐍 Python</option>
+                                <option value="c">⚙️ C/C++</option>
+                                <option value="javascript">🌐 JavaScript</option>
+                            </select>
                         </div>
                     </div>
                     
-                    <div class="editor-wrapper">
+                    <div class="editor-wrapper" id="editor-wrapper-code">
                         <div id="code-gutter" class="line-numbers">1</div>
-                        <textarea id="code-editor" class="code-textarea" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="Paste C, Python, or Rust code here..."></textarea>
+                        <textarea id="code-editor" class="code-textarea" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="Paste C, Python, JavaScript code here...&#10;&#10;Keyboard shortcuts:&#10;  Ctrl+Enter → Analyze&#10;  Ctrl+Shift+F → Auto-Fix All&#10;  Ctrl+K → Clear&#10;  Ctrl+/ → Code Review"></textarea>
                     </div>
 
                     <div class="panel-footer">
-                        <span class="panel-footer-hint">Supported: Memory Leaks, Use-After-Free, Division-by-Zero, Taint Flow, Off-by-One</span>
+                        <span class="panel-footer-hint" id="editor-status">Supported: Memory Leaks · Use-After-Free · Division-by-Zero · Taint Flow · Off-by-One · SQL Injection</span>
                         <div class="panel-footer-actions">
+                            <span id="char-counter" class="char-counter">0 chars · 0 lines</span>
                             <button id="btn-analyze-code" class="btn btn-primary">
-                                <span>⚡</span> Run Bug Detection
+                                <span>⚡</span> Run Bug Detection <kbd class="btn-kbd">Ctrl+↵</kbd>
                             </button>
                         </div>
                     </div>
@@ -91,11 +124,17 @@
                         <div class="panel-title">
                             <span>🎯</span> Detected Bugs &amp; Visual Highlights
                         </div>
-                        <div style="display: flex; align-items: center; gap: 10px;">
+                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                             <button id="btn-autofix-all" class="btn btn-primary btn-sm" style="background: #15803d; border-color: #166534; font-size: 11px; padding: 4px 10px;">
-                                <span>⚡</span> Auto-Fix All Bugs
+                                <span>⚡</span> Auto-Fix All <kbd class="btn-kbd">Ctrl+⇧F</kbd>
                             </button>
-                            <span style="font-size: 11px; color: var(--text-dim); text-transform: uppercase; font-weight: 600;">LSP &amp; SARIF Overlays</span>
+                            <select id="severity-filter" class="severity-select" title="Filter by severity">
+                                <option value="all">All Severities</option>
+                                <option value="CRITICAL">🔴 Critical</option>
+                                <option value="WARNING">🟡 Warning</option>
+                                <option value="INFO">🔵 Info</option>
+                            </select>
+                            <input id="result-search" class="result-search" type="text" placeholder="🔍 Search results..." title="Search diagnostic messages">
                         </div>
                     </div>
 
@@ -123,7 +162,7 @@
                     <div id="code-results" class="results-scroll">
                         <div class="empty-state">
                             <div class="empty-icon">🔍</div>
-                            <p><strong>Ready for Inspection</strong><br>Click "Run Bug Detection" to locate defect lines, causal taint trails, and generate automated fix patches.</p>
+                            <p><strong>Ready for Inspection</strong><br>Click "Run Bug Detection" or press <kbd>Ctrl+Enter</kbd> to locate defect lines, causal taint trails, and generate automated fix patches.</p>
                         </div>
                     </div>
                 </div>
@@ -146,6 +185,7 @@
                             <button id="btn-sample-alu" class="btn btn-secondary btn-sm sample-pill active-sample" title="Load ALU Pipeline (STA Slack Violation &amp; Asynchronous CDC Crossing)">ALU (STA/CDC)</button>
                             <button id="btn-sample-loop" class="btn btn-secondary btn-sm sample-pill" title="Load Sequential Logic (Combinational Feedback Loop &amp; Floating Net ERC)">Loop (ERC)</button>
                             <button id="btn-sample-spice" class="btn btn-secondary btn-sm sample-pill" title="Load SPICE Power IR-Drop Voltage Droop &amp; Hardware Trojan Test Port">SPICE &amp; Security</button>
+                            <button id="btn-copy-netlist" class="btn btn-secondary btn-sm sample-pill" title="Copy netlist to clipboard">📋</button>
                         </div>
             
                     </div>
@@ -156,7 +196,7 @@
                     </div>
 
                     <div class="panel-footer">
-                        <span class="panel-footer-hint">Supported: Setup/Hold Slack (STA), Clock Domain Crossing (CDC), Floating Pins, Power Drop</span>
+                        <span class="panel-footer-hint">Supported: Setup/Hold Slack (STA), Clock Domain Crossing (CDC), Floating Pins, Power Drop, Hardware Trojans</span>
                         <div class="panel-footer-actions">
                             <button id="btn-analyze-circuit" class="btn btn-primary">
                                 <span>⚡</span> Verify Circuit Netlist
@@ -208,6 +248,156 @@
                     </div>
                 </div>
 
+            </div>
+        </section>
+
+
+        <!-- ================= PHASE 3: AI CODE REVIEW ================= -->
+        <section id="tab-phase3" class="tab-panel">
+            <div class="split-view">
+
+                <!-- Left: Code Input for Review -->
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <span>🧪</span> Code Quality Analyzer
+                        </div>
+                        <div class="panel-actions" style="display:flex;gap:6px;align-items:center;">
+                            <button id="btn-sync-from-editor" class="btn btn-secondary btn-sm" title="Sync code from Phase 1 editor">⬇️ Sync from Editor</button>
+                        </div>
+                    </div>
+
+                    <div class="editor-wrapper">
+                        <div id="review-gutter" class="line-numbers">1</div>
+                        <textarea id="review-editor" class="code-textarea" spellcheck="false" autocomplete="off" placeholder="Paste code for quality review or click 'Sync from Editor'..."></textarea>
+                    </div>
+
+                    <!-- Diff Comparison Section -->
+                    <div class="diff-compare-section">
+                        <div class="diff-compare-header">
+                            <span>🔄</span> <strong>Before/After Diff Compare</strong>
+                            <button id="btn-diff-compare" class="btn btn-secondary btn-sm" title="Compare original vs patched (Ctrl+D)">Compare <kbd class="btn-kbd">Ctrl+D</kbd></button>
+                        </div>
+                        <textarea id="diff-patched-editor" class="code-textarea diff-textarea" spellcheck="false" autocomplete="off" placeholder="Paste patched/fixed version here for diff comparison..."></textarea>
+                    </div>
+
+                    <div class="panel-footer">
+                        <span class="panel-footer-hint">Cyclomatic Complexity · Maintainability Index · Code Smells · Duplication Detection</span>
+                        <div class="panel-footer-actions">
+                            <button id="btn-run-review" class="btn btn-primary">
+                                <span>🧪</span> Run Code Review <kbd class="btn-kbd">Ctrl+/</kbd>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Review Results -->
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <span>📊</span> Quality Metrics &amp; Insights
+                        </div>
+                    </div>
+
+                    <!-- Quality Grade Dashboard -->
+                    <div id="quality-dashboard" class="quality-dashboard">
+                        <div class="quality-grade-card">
+                            <div class="quality-grade-label">Overall Grade</div>
+                            <div id="quality-grade" class="quality-grade-value">—</div>
+                            <div id="quality-score" class="quality-score-value"></div>
+                        </div>
+                        <div class="quality-metric-card">
+                            <div class="quality-metric-label">Cyclomatic Complexity</div>
+                            <div id="metric-complexity" class="quality-metric-value">—</div>
+                        </div>
+                        <div class="quality-metric-card">
+                            <div class="quality-metric-label">Maintainability Index</div>
+                            <div id="metric-mi" class="quality-metric-value">—</div>
+                        </div>
+                        <div class="quality-metric-card">
+                            <div class="quality-metric-label">Code Lines</div>
+                            <div id="metric-code-lines" class="quality-metric-value">—</div>
+                        </div>
+                        <div class="quality-metric-card">
+                            <div class="quality-metric-label">Comment Ratio</div>
+                            <div id="metric-comment" class="quality-metric-value">—</div>
+                        </div>
+                        <div class="quality-metric-card">
+                            <div class="quality-metric-label">Code Smells</div>
+                            <div id="metric-smells" class="quality-metric-value">—</div>
+                        </div>
+                        <div class="quality-metric-card">
+                            <div class="quality-metric-label">Duplicates</div>
+                            <div id="metric-dupes" class="quality-metric-value">—</div>
+                        </div>
+                    </div>
+
+                    <!-- Complexity Bar -->
+                    <div id="complexity-bar-section" style="display:none; padding: 12px 18px;">
+                        <div style="font-size:11px;font-weight:700;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">Complexity Level</div>
+                        <div class="complexity-bar-track">
+                            <div id="complexity-bar-fill" class="complexity-bar-fill"></div>
+                        </div>
+                        <div id="complexity-bar-label" style="font-size:11px;color:var(--text-dim);margin-top:3px;"></div>
+                    </div>
+
+                    <!-- Diff Output -->
+                    <div id="diff-output" class="diff-output" style="display:none;">
+                        <div class="diff-output-header">📊 Diff Analysis Results</div>
+                        <div id="diff-output-content"></div>
+                    </div>
+
+                    <!-- Smells & Issues List -->
+                    <div id="review-results" class="results-scroll">
+                        <div class="empty-state">
+                            <div class="empty-icon">🧪</div>
+                            <p><strong>Ready for Code Review</strong><br>Sync code from Phase 1 editor or paste code above, then click "Run Code Review" to get maintainability metrics and code smell detection.</p>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+
+        <!-- ================= SESSION HISTORY ================= -->
+        <section id="tab-history" class="tab-panel">
+            <div class="history-panel">
+                <div class="panel-card history-card">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <span>📜</span> Session Analysis History
+                        </div>
+                        <div style="display:flex;gap:8px;align-items:center;">
+                            <button id="btn-clear-history" class="btn btn-secondary btn-sm">🗑️ Clear History</button>
+                            <button id="btn-export-history" class="btn btn-secondary btn-sm">📥 Export JSON</button>
+                        </div>
+                    </div>
+                    <div id="history-timeline" class="history-timeline">
+                        <div class="empty-state">
+                            <div class="empty-icon">📜</div>
+                            <p><strong>No Analysis History Yet</strong><br>Run analysis in Phase 1 or Phase 2 to see your session history here with snapshots, bug counts, and timestamps.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel-card history-snapshot-card">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <span>🔭</span> Snapshot Viewer
+                        </div>
+                        <div id="snapshot-actions" style="display:none;gap:8px;align-items:center;">
+                            <button id="btn-restore-snapshot" class="btn btn-secondary btn-sm">🔄 Restore to Editor</button>
+                            <button id="btn-snapshot-diff" class="btn btn-secondary btn-sm">📊 Diff vs Current</button>
+                        </div>
+                    </div>
+                    <div id="snapshot-viewer" class="snapshot-viewer">
+                        <div class="empty-state">
+                            <div class="empty-icon">🔭</div>
+                            <p><strong>Select a History Entry</strong><br>Click on any history entry to view the full code snapshot and its detected bugs.</p>
+                        </div>
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -296,6 +486,9 @@
         </div>
     </div>
 
-    <script src="/static/js/app.js?v=20.0"></script>
+    <!-- ================= TOAST NOTIFICATION ================= -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <script src="/static/js/app.js?v=21.0"></script>
 </body>
 </html>

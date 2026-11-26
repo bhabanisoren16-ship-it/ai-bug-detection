@@ -2123,6 +2123,234 @@ def export_sarif():
 #  Entry Point
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+#  Route: Phase 3 — Code Quality & Complexity Review
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+@app.route("/api/analyze/review", methods=["POST"])
+def analyze_code_review():
+    """
+    Phase 3: AI Code Quality & Complexity Review.
+    Performs cyclomatic complexity, code smells, duplication, and
+    maintainability index analysis without any AI dependency.
+    """
+    try:
+        data = request.get_json(force=True, silent=True) or {}
+        source_code = data.get("source_code", "").strip()
+        language = data.get("language", "python")
+
+        if not source_code:
+            return jsonify({"error": "No source code provided."}), 400
+
+        lines = source_code.splitlines()
+        total_lines = len(lines)
+        blank_lines = sum(1 for l in lines if not l.strip())
+        comment_lines = sum(1 for l in lines if l.strip().startswith(("#", "//", "/*", "*", "'''")))
+        code_lines = total_lines - blank_lines - comment_lines
+
+        # Cyclomatic Complexity (McCabe) — count decision points
+        decision_keywords = r'\b(if|elif|else|for|while|and|or|case|switch|try|except|catch|finally|with|assert|return|break|continue|raise|throw|goto)\b'
+        complexity = 1 + sum(len(re.findall(decision_keywords, l)) for l in lines)
+
+        # Maintainability Index (simplified SEI formula)
+        import math
+        volume = max(total_lines * 4.0, 1)
+        try:
+            mi = max(0, (171 - 5.2 * math.log(volume) - 0.23 * complexity - 16.2 * math.log(max(code_lines, 1))) * 100 / 171)
+        except Exception:
+            mi = 50.0
+
+        mi_grade = "A" if mi > 80 else ("B" if mi > 65 else ("C" if mi > 50 else ("D" if mi > 35 else "F")))
+
+        # Duplication detection — find repeated blocks (5+ identical stripped lines)
+        stripped_lines = [l.strip() for l in lines if len(l.strip()) > 10]
+        from collections import Counter
+        line_counts = Counter(stripped_lines)
+        duplicates = [{"line": k, "count": v} for k, v in line_counts.items() if v >= 2]
+
+        # Code smells detection
+        smells = []
+        func_lines: Dict[str, int] = {}
+        func_start: Dict[str, int] = {}
+        in_func = None
+        in_func_start = 0
+
+        for i, line in enumerate(lines):
+            stripped = line.strip()
+            ln = i + 1
+
+            # Long function detection
+            if re.match(r'def\s+\w+|void\s+\w+|int\s+\w+\s*\(|function\s+\w+', stripped):
+                if in_func:
+                    func_len = ln - in_func_start
+                    if func_len > 40:
+                        smells.append({
+                            "type": "LONG_FUNCTION",
+                            "severity": "WARNING",
+                            "line": in_func_start,
+                            "message": f"Function '{in_func}' is {func_len} lines long (recommended < 40 lines). Consider decomposing."
+                        })
+                in_func = re.search(r'(?:def|void|function)\s+(\w+)', stripped)
+                in_func = in_func.group(1) if in_func else "anonymous"
+                in_func_start = ln
+
+            # Magic numbers
+            if re.search(r'(?<!\w)(?<!\.)\d{3,}(?!\w)', stripped) and not stripped.startswith(("#", "//", "/*")):
+                if not re.search(r'(sleep|wait|timeout|port|size|len|range|MAX|MIN|True|False)', stripped, re.IGNORECASE):
+                    smells.append({
+                        "type": "MAGIC_NUMBER",
+                        "severity": "INFO",
+                        "line": ln,
+                        "message": f"Magic number literal found at line {ln}. Consider extracting to named constant."
+                    })
+
+            # Deep nesting (4+ levels)
+            indent = len(line) - len(line.lstrip())
+            indent_level = indent // 4
+            if indent_level >= 4 and stripped:
+                smells.append({
+                    "type": "DEEP_NESTING",
+                    "severity": "WARNING",
+                    "line": ln,
+                    "message": f"Code nesting depth {indent_level} at line {ln} exceeds recommended limit of 3. Apply early-return or extract method."
+                })
+
+            # Long lines
+            if len(line) > 120 and stripped and not stripped.startswith(("#", "//")):
+                smells.append({
+                    "type": "LONG_LINE",
+                    "severity": "INFO",
+                    "line": ln,
+                    "message": f"Line {ln} has {len(line)} characters (PEP8/C++ style: max 120). Consider breaking into multiple lines."
+                })
+
+            # TODO / FIXME / HACK markers
+            todo_match = re.search(r'\b(TODO|FIXME|HACK|XXX|BUG|NOTE)\b', stripped, re.IGNORECASE)
+            if todo_match:
+                smells.append({
+                    "type": "TECH_DEBT_MARKER",
+                    "severity": "INFO",
+                    "line": ln,
+                    "message": f"Tech debt marker '{todo_match.group(1)}' at line {ln}. Resolve before production release."
+                })
+
+        # Deduplicate smells (max 1 per type per consecutive block)
+        seen_smell_lines: set = set()
+        unique_smells = []
+        for s in smells:
+            key = (s["type"], s["line"])
+            if key not in seen_smell_lines:
+                seen_smell_lines.add(key)
+                unique_smells.append(s)
+
+        # Overall quality score
+        smell_penalty = min(len(unique_smells) * 3, 40)
+        dup_penalty = min(len(duplicates) * 5, 20)
+        complexity_penalty = min(max(0, complexity - 10) * 2, 30)
+        quality_score = max(0, 100 - smell_penalty - dup_penalty - complexity_penalty)
+        quality_grade = "A" if quality_score >= 85 else ("B" if quality_score >= 70 else ("C" if quality_score >= 55 else ("D" if quality_score >= 40 else "F")))
+
+        return jsonify({
+            "metrics": {
+                "total_lines": total_lines,
+                "code_lines": code_lines,
+                "blank_lines": blank_lines,
+                "comment_lines": comment_lines,
+                "comment_ratio": round(comment_lines / max(total_lines, 1) * 100, 1),
+                "cyclomatic_complexity": complexity,
+                "complexity_level": "LOW" if complexity < 10 else ("MODERATE" if complexity < 20 else ("HIGH" if complexity < 30 else "VERY_HIGH")),
+                "maintainability_index": round(mi, 1),
+                "maintainability_grade": mi_grade,
+                "quality_score": quality_score,
+                "quality_grade": quality_grade,
+                "duplicate_blocks": len(duplicates),
+                "code_smells": len(unique_smells),
+            },
+            "smells": unique_smells[:30],
+            "duplicates": duplicates[:10],
+            "summary": f"Quality Grade {quality_grade} · Complexity {complexity} · MI {round(mi, 1)} · {len(unique_smells)} smells · {len(duplicates)} duplicates"
+        }), 200
+
+    except Exception as exc:
+        traceback.print_exc()
+        return jsonify({"error": _sanitize_error_msg(exc)}), 500
+
+
+@app.route("/api/metrics/health", methods=["GET"])
+def api_metrics_health():
+    """Engine health, uptime, and API capacity metrics."""
+    import datetime
+    return jsonify({
+        "status": "online",
+        "version": "3.0.0",
+        "engine": "AI Bug Detection System",
+        "timestamp": datetime.datetime.utcnow().isoformat() + "Z",
+        "capabilities": {
+            "phase1_code_analysis": True,
+            "phase2_circuit_analysis": True,
+            "phase3_code_review": True,
+            "rule9_verification": True,
+            "sarif_export": True,
+            "auto_remediation": True,
+        },
+        "rules_loaded": len(ALL_RULES),
+        "agans_rules_loaded": len(AGANS_NINE_RULES),
+    }), 200
+
+
+@app.route("/api/analyze/diff", methods=["POST"])
+def analyze_diff():
+    """
+    Compare two versions of code and return unified diff + analysis delta.
+    Useful for before/after bug-fix comparison.
+    """
+    try:
+        data = request.get_json(force=True, silent=True) or {}
+        original = data.get("original", "")
+        patched = data.get("patched", "")
+        language = data.get("language", "python")
+
+        if not original or not patched:
+            return jsonify({"error": "Both 'original' and 'patched' fields are required."}), 400
+
+        import difflib
+        diff_lines = list(difflib.unified_diff(
+            original.splitlines(keepends=True),
+            patched.splitlines(keepends=True),
+            fromfile="before.py",
+            tofile="after.py",
+            lineterm=""
+        ))
+        unified_diff = "".join(diff_lines)
+
+        orig_diags = _analyze_phase1_code(original, language)
+        patch_diags = _analyze_phase1_code(patched, language)
+
+        orig_rule_ids = {d.rule_id for d in orig_diags}
+        patch_rule_ids = {d.rule_id for d in patch_diags}
+
+        fixed = orig_rule_ids - patch_rule_ids
+        regressed = patch_rule_ids - orig_rule_ids
+        remaining = orig_rule_ids & patch_rule_ids
+
+        return jsonify({
+            "unified_diff": unified_diff,
+            "lines_added": sum(1 for l in diff_lines if l.startswith("+")),
+            "lines_removed": sum(1 for l in diff_lines if l.startswith("-")),
+            "bugs_fixed": list(fixed),
+            "bugs_introduced": list(regressed),
+            "bugs_remaining": list(remaining),
+            "before_count": len(orig_diags),
+            "after_count": len(patch_diags),
+            "net_improvement": len(orig_diags) - len(patch_diags),
+        }), 200
+
+    except Exception as exc:
+        traceback.print_exc()
+        return jsonify({"error": _sanitize_error_msg(exc)}), 500
+
+
 if __name__ == "__main__":
     print("=" * 60)
     print("  AI Bug Detection & Highlighting System — Web Dashboard")
