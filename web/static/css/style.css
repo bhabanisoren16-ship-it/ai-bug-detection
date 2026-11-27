@@ -344,6 +344,7 @@ body.theme-cyberpunk .badge-security {
 }
 
 .tab-btn {
+  position: relative;
   background: transparent;
   border: none;
   padding: 13px 18px;
@@ -355,7 +356,21 @@ body.theme-cyberpunk .badge-security {
   align-items: center;
   gap: 8px;
   border-bottom: 2px solid transparent;
-  transition: var(--transition);
+  transition: color 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tab-btn::after {
+  content: "";
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--color-cobalt);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  border-radius: 3px 3px 0 0;
 }
 
 .tab-btn:hover {
@@ -364,8 +379,11 @@ body.theme-cyberpunk .badge-security {
 
 .tab-btn.active {
   color: var(--color-cobalt);
-  border-bottom-color: var(--color-cobalt);
   background: var(--bg-void);
+}
+
+.tab-btn.active::after {
+  transform: scaleX(1);
 }
 
 .tab-btn .tab-icon {
@@ -387,6 +405,18 @@ body.theme-cyberpunk .badge-security {
 
 .tab-panel.active {
   display: block;
+  animation: tabEntrance 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes tabEntrance {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .split-view {
@@ -2031,12 +2061,17 @@ body.theme-cyberpunk .card-agans-body {
   justify-content: center;
   z-index: 10000;
   padding: 24px;
-  animation: fadeInModal 0.2s ease-out;
+  animation: fadeInModal 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes fadeInModal {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+
+@keyframes fadeOutModal {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
 .modal-dialog-xl,
@@ -2053,7 +2088,7 @@ body.theme-cyberpunk .card-agans-body {
   flex-direction: column;
   box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.45);
   overflow: hidden;
-  animation: scaleInModal 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: scaleInModal 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   position: relative;
   z-index: 10001;
 }
@@ -2070,6 +2105,22 @@ body.theme-cyberpunk .card-agans-body {
 @keyframes scaleInModal {
   from { transform: scale(0.96); opacity: 0; }
   to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes scaleOutModal {
+  from { transform: scale(1); opacity: 1; }
+  to { transform: scale(0.95); opacity: 0; }
+}
+
+.modal-backdrop.modal-closing {
+  animation: fadeOutModal 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+}
+
+.modal-backdrop.modal-closing .modal-dialog-xl,
+.modal-backdrop.modal-closing .modal-dialog-lg,
+.modal-backdrop.modal-closing .modal-dialog-md,
+.modal-backdrop.modal-closing .modal-card {
+  animation: scaleOutModal 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
 }
 
 .modal-header {
@@ -3235,9 +3286,30 @@ body.theme-cyberpunk .repro-header {
   animation: lineHighlightPulse 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-.diag-card {
-  will-change: transform, box-shadow;
+@keyframes cardStaggerIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
+
+.diag-card {
+  will-change: transform, box-shadow, opacity;
+  animation: cardStaggerIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.diag-card:nth-child(1) { animation-delay: 0.03s; }
+.diag-card:nth-child(2) { animation-delay: 0.06s; }
+.diag-card:nth-child(3) { animation-delay: 0.09s; }
+.diag-card:nth-child(4) { animation-delay: 0.12s; }
+.diag-card:nth-child(5) { animation-delay: 0.15s; }
+.diag-card:nth-child(6) { animation-delay: 0.18s; }
+.diag-card:nth-child(7) { animation-delay: 0.21s; }
+.diag-card:nth-child(8) { animation-delay: 0.24s; }
 
 .diag-card:hover {
   transform: translateY(-2px);
@@ -3246,10 +3318,32 @@ body.theme-cyberpunk .repro-header {
 
 .btn {
   will-change: transform;
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .btn:active {
   transform: scale(0.97);
+}
+
+.sample-pill {
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.sample-pill:active {
+  transform: scale(0.95);
+}
+
+.btn-verify-fix {
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-verify-fix:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.btn-verify-fix:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 /* Cyberpunk overrides for efficiency modal */
@@ -3271,6 +3365,13 @@ body.theme-cyberpunk .metric-value {
 body.theme-cyberpunk .sla-row {
   background: #080f21;
   border-color: rgba(0, 240, 255, 0.2);
+  color: #94a3b8;
+}
+
+body.theme-cyberpunk .sla-row.pass {
+  background: rgba(34, 197, 94, 0.15);
+  border-color: rgba(34, 197, 94, 0.45);
+  color: #4ade80;
 }
 
 body.theme-cyberpunk .benchmark-terminal-log {

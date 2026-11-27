@@ -28,6 +28,19 @@ document.addEventListener("DOMContentLoaded", () => {
     loadSampleNetlist();
 });
 
+// ── Smooth Modal Close Helper ───────────────────────────────────────────────
+function smoothCloseModal(modal, callback) {
+    if (!modal || modal.style.display === "none") return;
+    modal.classList.add("modal-closing");
+    setTimeout(() => {
+        modal.style.display = "none";
+        modal.classList.remove("modal-closing");
+        document.body.style.overflow = "";
+        if (typeof callback === "function") callback();
+    }, 180);
+}
+window.smoothCloseModal = smoothCloseModal;
+
 // ── Rules Modal Controller (Accessed Under 📖 Header Icon) ───────────────────
 function initRulesModal() {
     const modal = document.getElementById("rules-modal");
@@ -42,8 +55,7 @@ function initRulesModal() {
     }
 
     function closeModal() {
-        modal.style.display = "none";
-        document.body.style.overflow = "";
+        smoothCloseModal(modal);
     }
 
     if (btnOpen) btnOpen.addEventListener("click", openModal);
@@ -264,9 +276,13 @@ function initLineNumbers() {
             }
         });
 
-        // Synchronize scroll on input, scroll, keyup (arrow key navigation), and click
+        // Synchronize scroll on input, scroll, keyup (arrow key navigation), and click locked to V-Sync
+        let scrollRaf = null;
         const syncScroll = () => {
-            if (gutter) gutter.scrollTop = editor.scrollTop;
+            if (scrollRaf) cancelAnimationFrame(scrollRaf);
+            scrollRaf = requestAnimationFrame(() => {
+                if (gutter) gutter.scrollTop = editor.scrollTop;
+            });
         };
 
         editor.addEventListener("scroll", syncScroll, { passive: true });
@@ -2323,8 +2339,7 @@ function initCfgModal() {
     }
 
     function closeModal() {
-        modal.style.display = "none";
-        document.body.style.overflow = "";
+        smoothCloseModal(modal);
     }
 
     if (btnOpen) btnOpen.addEventListener("click", openModal);
@@ -2603,8 +2618,7 @@ function initPreflightModal() {
     }
 
     function closeModal() {
-        modal.style.display = "none";
-        document.body.style.overflow = "";
+        smoothCloseModal(modal);
     }
 
     if (btnOpen) btnOpen.addEventListener("click", openModal);
@@ -2761,8 +2775,7 @@ function initShortcutsModal() {
     }
 
     function closeModal() {
-        modal.style.display = "none";
-        document.body.style.overflow = "";
+        smoothCloseModal(modal);
     }
 
     if (btnOpen) btnOpen.addEventListener("click", openModal);
@@ -2850,13 +2863,12 @@ function initGlobalShortcuts() {
             return;
         }
 
-        // Esc: Close any open modal or dropdown
+        // Esc: Close any open modal or dropdown smoothly
         if (e.key === "Escape") {
             ["rules-modal", "cfg-modal", "preflight-modal", "shortcuts-modal", "hybrid-arch-modal", "efficiency-modal"].forEach(id => {
                 const el = document.getElementById(id);
                 if (el && el.style.display === "flex") {
-                    el.style.display = "none";
-                    document.body.style.overflow = "";
+                    smoothCloseModal(el);
                 }
             });
             const drop = document.getElementById("export-dropdown-menu");
@@ -2932,8 +2944,7 @@ function initHybridModal() {
     }
 
     function closeModal() {
-        modal.style.display = "none";
-        document.body.style.overflow = "";
+        smoothCloseModal(modal);
     }
 
     if (btnOpen) btnOpen.addEventListener("click", openModal);
@@ -2965,8 +2976,7 @@ function initEfficiencyModal() {
     }
 
     function closeModal() {
-        modal.style.display = "none";
-        document.body.style.overflow = "";
+        smoothCloseModal(modal);
     }
 
     if (btnOpen) btnOpen.addEventListener("click", openModal);
