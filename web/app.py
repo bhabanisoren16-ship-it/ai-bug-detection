@@ -21,6 +21,7 @@ import copy
 import time
 import threading
 import traceback
+import urllib.parse
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
@@ -139,6 +140,10 @@ def enforce_google_defense_policies():
     3. Rate limiting / Anti-DDoS throttle
     4. Content-Type verification for JSON endpoints
     """
+    # Exemption: Allow crawlers to read robots.txt to discover the Disallow: / directive
+    if request.path == "/robots.txt":
+        return None
+
     # 0. Active Google Access Lockout: forbid Google crawlers, bots, and services
     user_agent = request.headers.get("User-Agent", "").lower()
     google_ua_signatures = [
@@ -162,6 +167,65 @@ def enforce_google_defense_policies():
             },
             "status_code": 403,
             "shield_status": "GOOGLE_ACCESS_FORBIDDEN",
+        }), 403
+
+    # Comprehensive Bot, Scraper, and Hacker Scanner Lockout
+    bot_signatures = [
+        # AI Scrapers & Web Spiders
+        "gptbot", "chatgpt-user", "claudebot", "anthropic-ai", "bytespider", "ccbot", "diffbot",
+        # Automated HTTP Scrapers & Scripting Clients
+        "curl/", "wget/", "python-requests", "python-urllib", "aiohttp", "httpx",
+        "scrapy", "go-http-client", "libwww-perl", "httpclient", "zgrab",
+        "headlesschrome", "phantomjs", "selenium", "playwright", "puppeteer",
+        # Hacker Scanners & Vulnerability Tools
+        "sqlmap", "nikto", "dirbuster", "gobuster", "ffuf", "wpscan", "nmap",
+        "nessus", "acunetix", "burpsuite", "openvas", "masscan", "zaproxy",
+        "nuclei", "censys", "shodan",
+    ]
+    if any(sig in user_agent for sig in bot_signatures):
+        return jsonify({
+            "error": {
+                "code": 403,
+                "message": "Access Denied: Automated bots, scrapers, and penetration testing scanners are strictly forbidden.",
+                "status": "PERMISSION_DENIED",
+            },
+            "status_code": 403,
+            "shield_status": "BOT_ACCESS_FORBIDDEN",
+        }), 403
+
+    # 0b. Web Application Firewall (WAF) Exploit & Reconnaissance Defense
+    path_lower = urllib.parse.unquote_plus(request.path.lower())
+    raw_query = request.query_string.decode("utf-8", errors="ignore").lower()
+    unquoted_query = urllib.parse.unquote_plus(raw_query)
+    combined_query = f"{raw_query} {unquoted_query}"
+    hacker_probes = [
+        "/.env", "/.git", "/.svn", "/wp-admin", "/wp-login", "/phpmyadmin",
+        "/config.json", "/id_rsa", "/etc/passwd", "/etc/shadow", "win.ini", "boot.ini"
+    ]
+    if any(probe in path_lower for probe in hacker_probes):
+        return jsonify({
+            "error": {
+                "code": 403,
+                "message": "Access Denied: Malicious resource reconnaissance detected.",
+                "status": "PERMISSION_DENIED",
+            },
+            "status_code": 403,
+            "shield_status": "EXPLOIT_PAYLOAD_BLOCKED",
+        }), 403
+
+    query_attack_signatures = [
+        "union select", "' or '1'='1", "sleep(", "benchmark(", "waitfor delay",
+        "<script", "javascript:", "${jndi:", "concat(", "xp_cmdshell"
+    ]
+    if any(sig in combined_query for sig in query_attack_signatures):
+        return jsonify({
+            "error": {
+                "code": 403,
+                "message": "Access Denied: Web Application Firewall blocked attack vector in request parameters.",
+                "status": "PERMISSION_DENIED",
+            },
+            "status_code": 403,
+            "shield_status": "EXPLOIT_PAYLOAD_BLOCKED",
         }), 403
 
     # 1. Null byte injection check
@@ -1639,8 +1703,9 @@ def remediate_circuit_netlist(netlist: Dict[str, Any]) -> Tuple[Dict[str, Any], 
 
 @app.route("/robots.txt")
 def robots_txt():
-    """Explicitly forbid Google and all crawlers from accessing or indexing the website."""
+    """Explicitly forbid all bots, AI spiders, Google crawlers, and scrapers."""
     content = (
+        "User-agent: *\nDisallow: /\n\n"
         "User-agent: Googlebot\nDisallow: /\n\n"
         "User-agent: Googlebot-Image\nDisallow: /\n\n"
         "User-agent: Googlebot-News\nDisallow: /\n\n"
@@ -1650,7 +1715,13 @@ def robots_txt():
         "User-agent: Google-InspectionTool\nDisallow: /\n\n"
         "User-agent: GoogleOther\nDisallow: /\n\n"
         "User-agent: Google-Extended\nDisallow: /\n\n"
-        "User-agent: *\nDisallow: /\n"
+        "User-agent: GPTBot\nDisallow: /\n\n"
+        "User-agent: ChatGPT-User\nDisallow: /\n\n"
+        "User-agent: ClaudeBot\nDisallow: /\n\n"
+        "User-agent: Anthropic-AI\nDisallow: /\n\n"
+        "User-agent: CCBot\nDisallow: /\n\n"
+        "User-agent: ByteSpider\nDisallow: /\n\n"
+        "User-agent: Diffbot\nDisallow: /\n"
     )
     return content, 200, {"Content-Type": "text/plain; charset=utf-8"}
 

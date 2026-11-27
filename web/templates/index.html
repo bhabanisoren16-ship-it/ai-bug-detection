@@ -6,12 +6,15 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <!-- Google Crawling, Scraping & Indexing Lockout -->
-    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, notranslate">
+    <!-- Anti-Bot, Anti-Scraping & Anti-Crawler Defense Meta Tags -->
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, notranslate, noai, noimageai">
     <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex, notranslate">
+    <meta name="gptbot" content="noindex, nofollow">
+    <meta name="chatgpt-user" content="noindex, nofollow">
+    <meta name="claudebot" content="noindex, nofollow">
     <meta name="google" content="notranslate, nopagereadaloud">
     <title>AI Bug Detection &amp; Highlighting System</title>
-    <link rel="stylesheet" href="/static/css/style.css?v=31.0">
+    <link rel="stylesheet" href="/static/css/style.css?v=32.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -77,6 +80,12 @@
 
     <!-- Main Workspace -->
     <main class="main-content">
+
+        <!-- Anti-Bot Honeypot Trap: Invisible to humans, catches automated bots & scrapers -->
+        <div aria-hidden="true" style="opacity: 0; position: absolute; top: 0; left: -9999px; height: 0; width: 0; z-index: -1; pointer-events: none;">
+            <input type="text" name="_bot_honey_token" id="sys_honeypot_trap" tabindex="-1" autocomplete="off" value="" />
+            <a href="/.env" id="sys_hidden_exploit_target" rel="nofollow">Admin Configuration</a>
+        </div>
 
         <!-- ================= PHASE 1: SOFTWARE CODE DEBUGGING ================= -->
         <section id="tab-phase1" class="tab-panel active">
@@ -825,6 +834,6 @@
     <!-- Floating Toast Notifications -->
     <div id="toast-container" class="toast-container"></div>
 
-    <script src="/static/js/app.js?v=31.0"></script>
+    <script src="/static/js/app.js?v=32.0"></script>
 </body>
 </html>
