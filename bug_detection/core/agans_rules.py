@@ -501,6 +501,42 @@ RULE_TO_AGANS_MAPPING: Dict[str, Dict[str, Any]] = {
             "Externalize secrets into audited environment variables or vault secret managers."
         ),
     },
+    "CODE-SEC-010": {
+        "primary_rule": AgansRuleId.RULE_7_CHECK_THE_PLUG,
+        "contributing_rules": [
+            AgansRuleId.RULE_1_UNDERSTAND,
+            AgansRuleId.RULE_4_DIVIDE_AND_CONQUER,
+            AgansRuleId.RULE_9_NOT_FIXED_AINT_FIXED,
+        ],
+        "rationale": (
+            "Rule 7 (Check the Plug): Verify destination endpoint before opening socket connection. "
+            "Block access to internal cloud metadata (169.254.169.254) and loopback addresses."
+        ),
+    },
+    "CODE-SEC-011": {
+        "primary_rule": AgansRuleId.RULE_1_UNDERSTAND,
+        "contributing_rules": [
+            AgansRuleId.RULE_5_CHANGE_ONE_THING,
+            AgansRuleId.RULE_8_FRESH_VIEW,
+            AgansRuleId.RULE_9_NOT_FIXED_AINT_FIXED,
+        ],
+        "rationale": (
+            "Rule 1 (Understand the System): Broken hash algorithms (MD5/SHA1) fail collision resistance requirements. "
+            "Upgrade to NIST/Google approved SHA-256 or secure PBKDF2/Argon2."
+        ),
+    },
+    "CODE-SEC-012": {
+        "primary_rule": AgansRuleId.RULE_4_DIVIDE_AND_CONQUER,
+        "contributing_rules": [
+            AgansRuleId.RULE_3_QUIT_THINKING_AND_LOOK,
+            AgansRuleId.RULE_2_MAKE_IT_FAIL,
+            AgansRuleId.RULE_9_NOT_FIXED_AINT_FIXED,
+        ],
+        "rationale": (
+            "Rule 4 (Divide and Conquer): Isolate backtracking complexity. "
+            "Replace catastrophic exponential NFA regex with linear O(N) DFA matching."
+        ),
+    },
 
     # Phase 2: Hardware Circuit Rules
     "CIRC-STA-001": {

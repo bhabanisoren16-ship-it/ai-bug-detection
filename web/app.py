@@ -193,8 +193,8 @@ def enforce_google_defense_policies():
             resp.headers["Retry-After"] = "60"
             return resp
 
-    # 3. Content-Type verification for POST JSON endpoints
-    if request.method == "POST" and request.path in ["/api/analyze/code", "/api/analyze/circuit", "/api/export/sarif"]:
+    # 3. Content-Type verification for all POST JSON endpoints
+    if request.method == "POST" and request.path.startswith("/api/"):
         if request.content_length and request.content_length > 0:
             ct = request.content_type or ""
             if "application/json" not in ct:
@@ -206,6 +206,28 @@ def enforce_google_defense_policies():
                     },
                     "status_code": 415,
                 }), 415
+
+    # 4. Deep nesting / recursion DoS shield for JSON payloads
+    if request.method == "POST" and request.is_json and request.content_length and request.content_length > 0:
+        raw_body = request.get_data(as_text=True)
+        depth = 0
+        max_depth = 0
+        for ch in raw_body:
+            if ch in "{[":
+                depth += 1
+                if depth > max_depth:
+                    max_depth = depth
+            elif ch in "}]":
+                depth = max(0, depth - 1)
+        if max_depth > 32:
+            return jsonify({
+                "error": {
+                    "code": 400,
+                    "message": "Malformed payload: JSON nesting depth exceeds maximum security limit (32).",
+                    "status": "INVALID_ARGUMENT",
+                },
+                "status_code": 400,
+            }), 400
 
     return None
 
@@ -220,6 +242,7 @@ def apply_security_defence_headers(response):
     - Cross-Origin-Opener-Policy & Cross-Origin-Resource-Policy: same-origin
     - Permissions-Policy: Zero-trust device locking
     - Strict Content Security Policy
+    - RFC 9163 / W3C Process & Cross-Domain Isolation (X-Permitted-Cross-Domain-Policies, Origin-Agent-Cluster)
     """
     # Prevent caching of dynamic diagnostic state
     response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
@@ -251,14 +274,21 @@ def apply_security_defence_headers(response):
     response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
     response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
 
+    # RFC 9163 / W3C Process & Cross-Domain Isolation
+    response.headers["X-Permitted-Cross-Domain-Policies"] = "none"
+    response.headers["Origin-Agent-Cluster"] = "?1"
+    response.headers["X-Download-Options"] = "noopen"
+    response.headers["X-DNS-Prefetch-Control"] = "off"
+
     # Google Zero-Trust Hardware & Browser Permissions Lockout
     response.headers["Permissions-Policy"] = (
         "accelerometer=(), autoplay=(), camera=(), encrypted-media=(), "
         "fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), "
-        "microphone=(), midi=(), payment=(), picture-in-picture=(), usb=()"
+        "microphone=(), midi=(), payment=(), picture-in-picture=(), usb=(), "
+        "interest-cohort=(), screen-wake-lock=(), serial=(), web-share=()"
     )
 
-    # Google Strict Content Security Policy
+    # Google Strict Content Security Policy with HTTPS upgrade enforcement
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
         "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
@@ -268,6 +298,7 @@ def apply_security_defence_headers(response):
         "object-src 'none'; "
         "base-uri 'self'; "
         "frame-ancestors 'self'; "
+        "upgrade-insecure-requests; "
         "connect-src 'self'"
     )
 
@@ -789,6 +820,111 @@ def _analyze_phase1_code(source_code: str, language: str) -> List[BugDiagnostic]
                     ),
                 )
                 diagnostics.append(diag)
+
+        # ── CODE-SEC-010: Server-Side Request Forgery (SSRF) ──────────────
+        ssrf_clients = ["requests.get(", "requests.post(", "requests.put(", "urllib.request.urlopen(", "urllib.urlopen(", "http.client.HTTPConnection("]
+        if any(sc in stripped for sc in ssrf_clients):
+            is_dynamic_url = any(u in stripped for u in ["url", "target", "endpoint", "host", "domain", "webhook", "dest"]) or ("+" in stripped and not stripped.startswith("#"))
+            has_ssrf_guard = any(
+                g in l for l in lines[max(0, line_idx - 4):line_idx + 1]
+                for g in ["ALLOWED_HOSTS", "validate_url", "is_safe_url", "ALLOWED_DOMAINS", "urlparse", "is_allowed"]
+            )
+            if is_dynamic_url and not has_ssrf_guard:
+                s_rule = severity_from_rule("CRITICAL")
+                s_ochiai = ochiai_suspiciousness(n_ef=8, n_ep=1, n_nf=1)
+                p_gnn = 0.93
+                r_total = hybrid_priority_score(s_rule, s_ochiai, p_gnn)
+
+                diff_patch = (
+                    f"+ # Defensive SSRF validation: Block private subnets & metadata (169.254.169.254)\n"
+                    f"+ if not is_allowed_public_url(url):\n"
+                    f"+     raise ValueError('SSRF defense: Target destination disallowed')\n"
+                    f"  {stripped}"
+                )
+
+                diag = BugDiagnostic(
+                    phase="PHASE_1_CODE",
+                    rule_id="CODE-SEC-010",
+                    severity="CRITICAL",
+                    message=f"SSRF Risk: Network HTTP request dispatched to dynamic URL without destination validation at line {line_num}.",
+                    scores={"S_rule": round(s_rule, 4), "S_ochiai": round(s_ochiai, 4), "P_gnn": round(p_gnn, 4), "R_total": round(r_total, 4)},
+                    code_span=CodeSpan(file=filename, start_line=line_num, start_col=0, end_line=line_num, end_col=len(stripped)),
+                    causal_trace=[
+                        CausalStep(1, "Outbound network request invoked with dynamic user-controlled URL", file=filename, line=line_num),
+                        CausalStep(2, "Missing IP whitelist permits internal pivot to cloud metadata (169.254.169.254) or localhost", file=filename, line=line_num),
+                    ],
+                    auto_remediation=AutoRemediation(
+                        summary="Validate destination hostname against an allowed public domain whitelist before dispatching request.",
+                        unified_diff=diff_patch,
+                        replacement_code_or_netlist=diff_patch,
+                    ),
+                )
+                diagnostics.append(diag)
+
+        # ── CODE-SEC-011: Weak Cryptography / Deprecated Hash ─────────────
+        weak_hash_match = re.search(r'\b(hashlib\.md5\(|hashlib\.sha1\(|Crypto\.Cipher\.DES\b)', stripped)
+        if weak_hash_match:
+            weak_fn = weak_hash_match.group(1)
+            s_rule = severity_from_rule("CRITICAL")
+            s_ochiai = ochiai_suspiciousness(n_ef=7, n_ep=0, n_nf=1)
+            p_gnn = 0.91
+            r_total = hybrid_priority_score(s_rule, s_ochiai, p_gnn)
+
+            strong_replacement = stripped.replace("hashlib.md5(", "hashlib.sha256(").replace("hashlib.sha1(", "hashlib.sha256(")
+            diff_patch = (
+                f"- {stripped}\n"
+                f"+ {strong_replacement}  # Upgraded to FIPS/NIST compliant SHA-256"
+            )
+
+            diag = BugDiagnostic(
+                phase="PHASE_1_CODE",
+                rule_id="CODE-SEC-011",
+                severity="CRITICAL",
+                message=f"Weak Cryptography: Vulnerable hash function '{weak_fn}' flagged at line {line_num}. Subject to collision attacks.",
+                scores={"S_rule": round(s_rule, 4), "S_ochiai": round(s_ochiai, 4), "P_gnn": round(p_gnn, 4), "R_total": round(r_total, 4)},
+                code_span=CodeSpan(file=filename, start_line=line_num, start_col=0, end_line=line_num, end_col=len(stripped)),
+                causal_trace=[
+                    CausalStep(1, f"Legacy hash algorithm '{weak_fn}' invoked", file=filename, line=line_num),
+                    CausalStep(2, "MD5 and SHA-1 have known practical collision vulnerabilities", file=filename, line=line_num),
+                ],
+                auto_remediation=AutoRemediation(
+                    summary="Upgrade cryptographic hash function to hashlib.sha256() or hashlib.sha3_256().",
+                    unified_diff=diff_patch,
+                    replacement_code_or_netlist=strong_replacement,
+                ),
+            )
+            diagnostics.append(diag)
+
+        # ── CODE-SEC-012: ReDoS Catastrophic Backtracking ──────────────────
+        if ("re.compile(" in stripped or "re.search(" in stripped or "re.match(" in stripped) and any(p in stripped for p in ["+)+", "*)*", "+?)+", "*?)*"]):
+            s_rule = severity_from_rule("WARNING")
+            s_ochiai = 0.72
+            p_gnn = 0.88
+            r_total = hybrid_priority_score(s_rule, s_ochiai, p_gnn)
+
+            diff_patch = (
+                f"# ReDoS optimization: Refactor nested quantifiers into linear non-backtracking pattern\n"
+                f"# E.g., replace (a+)+ with a+ or use atomic groupings"
+            )
+
+            diag = BugDiagnostic(
+                phase="PHASE_1_CODE",
+                rule_id="CODE-SEC-012",
+                severity="WARNING",
+                message=f"ReDoS Risk: Nested repetition quantifier in regular expression at line {line_num} causes catastrophic backtracking.",
+                scores={"S_rule": round(s_rule, 4), "S_ochiai": round(s_ochiai, 4), "P_gnn": round(p_gnn, 4), "R_total": round(r_total, 4)},
+                code_span=CodeSpan(file=filename, start_line=line_num, start_col=0, end_line=line_num, end_col=len(stripped)),
+                causal_trace=[
+                    CausalStep(1, "Regular expression constructed with nested polynomial quantifiers", file=filename, line=line_num),
+                    CausalStep(2, "Pathological input will cause exponential state-space explosion and CPU hang", file=filename, line=line_num),
+                ],
+                auto_remediation=AutoRemediation(
+                    summary="Flatten nested repetition operators or enforce strict length limits on input string.",
+                    unified_diff=diff_patch,
+                    replacement_code_or_netlist=diff_patch,
+                ),
+            )
+            diagnostics.append(diag)
 
         # ── CODE-ARG-006: Mutable Default Argument ────────────────────────
         if "def " in stripped and any(m in stripped for m in ["=[]", "={}", "=["]):

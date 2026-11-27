@@ -32,19 +32,22 @@ class TestSecurityAndDefenseCapabilities(unittest.TestCase):
         self.client = app.test_client()
 
     def test_security_rules_catalog_registration(self):
-        """Verify all security rules are formally registered with CRITICAL severity and Agans mappings."""
+        """Verify all security rules are formally registered with CRITICAL/WARNING severity and Agans mappings."""
         security_rules = [
             "CODE-SEC-004",  # Unsanitized Taint Sink
             "CODE-SEC-006",  # Command Injection
             "CODE-SEC-007",  # Path Traversal
             "CODE-SEC-008",  # Insecure Deserialization
             "CODE-SEC-009",  # Hardcoded Secret
+            "CODE-SEC-010",  # SSRF
+            "CODE-SEC-011",  # Weak Cryptography
+            "CODE-SEC-012",  # ReDoS
             "CIRC-SEC-006",  # Hardware Trojan / Test Port
         ]
         for s_rule in security_rules:
             self.assertIn(s_rule, ALL_RULES, f"Rule {s_rule} missing from catalog")
             rule = get_rule(s_rule)
-            self.assertEqual(rule.severity, "CRITICAL")
+            self.assertIn(rule.severity, ("CRITICAL", "WARNING"))
             self.assertIn("security", rule.tags)
             # Verify Agans Rule mapping
             mapping = get_agans_mapping_for_rule(s_rule)
@@ -245,6 +248,77 @@ class TestSecurityAndDefenseCapabilities(unittest.TestCase):
         self.assertIn("noindex", robots_tag)
         self.assertIn("nofollow", robots_tag)
         self.assertIn("noarchive", robots_tag)
+
+
+    def test_ssrf_detection(self):
+        """CODE-SEC-010: Dynamic unvalidated URL passed to requests.get should be detected."""
+        code = (
+            "import requests\n"
+            "def fetch_data(target_url):\n"
+            "    resp = requests.get(target_url)\n"
+            "    return resp.text\n"
+        )
+        diags = _analyze_phase1_code(code, "python")
+        sec_diags = [d for d in diags if d.rule_id == "CODE-SEC-010"]
+        self.assertGreaterEqual(len(sec_diags), 1)
+        self.assertEqual(sec_diags[0].severity, "CRITICAL")
+        self.assertIn("SSRF Risk", sec_diags[0].message)
+
+    def test_weak_cryptography_detection(self):
+        """CODE-SEC-011: Usage of hashlib.md5 or sha1 should be flagged as weak cryptography."""
+        code = (
+            "import hashlib\n"
+            "def hash_password(pwd):\n"
+            "    return hashlib.md5(pwd.encode()).hexdigest()\n"
+        )
+        diags = _analyze_phase1_code(code, "python")
+        sec_diags = [d for d in diags if d.rule_id == "CODE-SEC-011"]
+        self.assertGreaterEqual(len(sec_diags), 1)
+        self.assertEqual(sec_diags[0].severity, "CRITICAL")
+        self.assertIn("Weak Cryptography", sec_diags[0].message)
+        self.assertIn("sha256", sec_diags[0].auto_remediation.unified_diff)
+
+    def test_redos_detection(self):
+        """CODE-SEC-012: Nested quantifiers in regular expressions should be detected."""
+        code = (
+            "import re\n"
+            "pattern = re.compile(r'([a-zA-Z]+)+$')\n"
+        )
+        diags = _analyze_phase1_code(code, "python")
+        sec_diags = [d for d in diags if d.rule_id == "CODE-SEC-012"]
+        self.assertGreaterEqual(len(sec_diags), 1)
+        self.assertEqual(sec_diags[0].severity, "WARNING")
+        self.assertIn("ReDoS", sec_diags[0].message)
+
+    def test_tightened_defense_headers(self):
+        """Verify RFC 9163 / W3C defense-in-depth headers are enforced."""
+        res = self.client.get("/")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.headers.get("X-Permitted-Cross-Domain-Policies"), "none")
+        self.assertEqual(res.headers.get("Origin-Agent-Cluster"), "?1")
+        self.assertEqual(res.headers.get("X-Download-Options"), "noopen")
+        self.assertEqual(res.headers.get("X-DNS-Prefetch-Control"), "off")
+        self.assertIn("upgrade-insecure-requests", res.headers.get("Content-Security-Policy", ""))
+
+    def test_json_nesting_depth_dos_protection(self):
+        """Verify web server defends against deeply nested JSON recursion DoS."""
+        deep_nesting = '{"a":' * 40 + '1' + '}' * 40
+        res = self.client.post("/api/analyze/code", data=deep_nesting, content_type="application/json")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("JSON nesting depth exceeds maximum", res.json["error"]["message"])
+
+    def test_universal_post_media_type_enforcement(self):
+        """Verify all POST /api/ endpoints enforce application/json."""
+        endpoints = [
+            "/api/analyze/code",
+            "/api/analyze/circuit",
+            "/api/verify-fix",
+            "/api/autofix-all",
+            "/api/export/sarif"
+        ]
+        for ep in endpoints:
+            res = self.client.post(ep, data="test=bad", content_type="text/plain")
+            self.assertEqual(res.status_code, 415, f"Endpoint {ep} did not reject text/plain")
 
 
 if __name__ == "__main__":

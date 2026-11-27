@@ -210,6 +210,60 @@ CODE_SEC_009 = DetectionRule(
     google_defense_standard="Google Secret Manager & Zero-Credentials-in-Code Policy",
 )
 
+CODE_SEC_010 = DetectionRule(
+    rule_id="CODE-SEC-010",
+    phase="PHASE_1_CODE",
+    category="Server-Side Request Forgery (SSRF)",
+    detection_predicate=(
+        "Dynamic or user-controlled network URL dispatched to HTTP client "
+        "(requests.get, urllib.urlopen) without IP/domain whitelist verification."
+    ),
+    severity="CRITICAL",
+    highlight_hex="#D92D20",
+    fix_strategy="Validate target URL against allowed domain whitelist and block private/loopback IPs.",
+    tags=["security", "ssrf", "network", "cloud-metadata"],
+    agans_rule="Rule 7: Check the Plug",
+    agans_mantra="Question your assumptions. Always start with the simple, obvious basics first.",
+    agans_summary="Inspect URL destination boundaries and reject loopback/metadata endpoints (Ch. 9).",
+    google_defense_standard="Google Cloud Metadata Defense & SSRF Egress Filtering",
+)
+
+CODE_SEC_011 = DetectionRule(
+    rule_id="CODE-SEC-011",
+    phase="PHASE_1_CODE",
+    category="Weak Cryptography / Deprecated Hash",
+    detection_predicate=(
+        "Cryptographically broken hash function (md5, sha1, des) used for "
+        "security token, password hash, or signature calculation."
+    ),
+    severity="CRITICAL",
+    highlight_hex="#D92D20",
+    fix_strategy="Upgrade to SHA-256 / SHA-3 or use cryptographically secure argon2 / secrets module.",
+    tags=["security", "cryptography", "hashing", "compliance"],
+    agans_rule="Rule 1: Understand the System",
+    agans_mantra="Read the manual. Know how the system is supposed to work before deciding it's broken.",
+    agans_summary="Enforce modern cryptographic hash standards with collision resistance (Ch. 3).",
+    google_defense_standard="Google Enterprise Cryptographic Hash & Key Length Standard",
+)
+
+CODE_SEC_012 = DetectionRule(
+    rule_id="CODE-SEC-012",
+    phase="PHASE_1_CODE",
+    category="Regular Expression Denial of Service (ReDoS)",
+    detection_predicate=(
+        "Regular expression contains nested quantifiers ((a+)+, (x*)*y) leading to "
+        "exponential polynomial backtracking on non-matching inputs."
+    ),
+    severity="WARNING",
+    highlight_hex="#F79009",
+    fix_strategy="Refactor regex pattern to eliminate nested repetition or apply possessive quantifiers.",
+    tags=["security", "redos", "regex", "dos", "performance"],
+    agans_rule="Rule 4: Divide and Conquer",
+    agans_mantra="Narrow the search space. Cut the problem in half until the bug has nowhere to hide.",
+    agans_summary="Decompose exponential backtracking state-machine into deterministic finite automata (Ch. 6).",
+    google_defense_standard="Google RE2 Linear-Time Regular Expression Standard",
+)
+
 
 # ─── Phase 2: Circuit / Hardware Detection Rules (Section 5.2) ───────────────
 
@@ -328,6 +382,7 @@ ALL_RULES: Dict[str, DetectionRule] = {
     r.rule_id: r for r in [
         CODE_MEM_001, CODE_MEM_002, CODE_NUM_003, CODE_SEC_004, CODE_CON_005,
         CODE_SEC_006, CODE_SEC_007, CODE_SEC_008, CODE_SEC_009,
+        CODE_SEC_010, CODE_SEC_011, CODE_SEC_012,
         CIRC_STA_001, CIRC_CDC_002, CIRC_ERC_003, CIRC_ERC_004, CIRC_PWR_005,
         CIRC_SEC_006,
     ]
