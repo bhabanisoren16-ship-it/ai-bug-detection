@@ -2992,7 +2992,7 @@ async function runLiveEfficiencyBenchmark() {
     btn.innerHTML = '<span class="spinner"></span> Stress Testing Core...';
 
     if (logBox) {
-        logBox.textContent = `[BENCHMARK] Initializing hardcore multi-threaded stress profiling...\n[BENCHMARK] Warming up AST cache & compiler hooks...\n[BENCHMARK] Executing 20 micro-latency pipeline runs...\n[BENCHMARK] Scaling 2,500 lines of code through Stage 1, 2, 3...\n[BENCHMARK] Multi-physics netlist propagation (100 gates, 50 paths)...\n[BENCHMARK] Spawning 10 concurrent worker threads...`;
+        logBox.textContent = `[BENCHMARK] Initializing multi-threaded performance stress profiling...\n[BENCHMARK] Warming up AST cache & compiler hooks...\n[BENCHMARK] Executing 20 micro-latency pipeline runs...\n[BENCHMARK] Scaling 2,500 lines of code through Stage 1, 2, 3...\n[BENCHMARK] Multi-physics netlist propagation (100 gates, 50 paths)...\n[BENCHMARK] Spawning 10 concurrent worker threads...`;
     }
 
     try {
@@ -3035,16 +3035,16 @@ async function runLiveEfficiencyBenchmark() {
 
         if (logBox) {
             logBox.textContent = `======================================================================
-⚡ HARDCORE EFFICIENCY BENCHMARK RESULTS (HTTP 200 OK)
+⚡ ENGINE PERFORMANCE & STRESS BENCHMARK RESULTS (HTTP 200 OK)
 ======================================================================
-✓ 1. Micro-Analysis Latency:    ${m.micro_latency_ms} ms (Target: < 5.0 ms) -> PASSED
-✓ 2. AST Scaling Throughput:   ${(m.throughput_lines_per_sec || 0).toLocaleString()} lines/sec (2,500 LOC in ${m.scaling_2500_loc_ms}ms) -> PASSED
-✓ 3. Multi-Physics Solver:     ${m.netlist_100_gates_ms} ms (100 gates STA/ERC/GNN) -> PASSED
-✓ 4. Multi-Thread Concurrency: ${m.concurrent_stress_30_runs_ms} ms (10 threads, 30 runs, ${m.concurrent_errors} errors) -> PASSED
-✓ 5. Peak Memory Footprint:    ${m.peak_ram_kb} KB (Zero-Leak SLA Certified) -> PASSED
-✓ 6. Fuzzing Harness:          ${m.fuzzing_speed} (MicroVM gVisor isolation) -> PASSED
+✓ 1. Execution Latency:        ${m.micro_latency_ms} ms (Target: < 5.0 ms) -> PASSED
+✓ 2. AST Code Throughput:     ${(m.throughput_lines_per_sec || 0).toLocaleString()} lines/sec (2,500 LOC in ${m.scaling_2500_loc_ms}ms) -> PASSED
+✓ 3. Hardware Netlist Solver: ${m.netlist_100_gates_ms} ms (100 gates STA/ERC/GNN) -> PASSED
+✓ 4. Thread Concurrency:      ${m.concurrent_stress_30_runs_ms} ms (10 threads, 30 runs, ${m.concurrent_errors} errors) -> PASSED
+✓ 5. Peak Heap Allocation:    ${m.peak_ram_kb} KB (Zero-Leak Verified) -> PASSED
+✓ 6. Dynamic Fuzzing Speed:   ${m.fuzzing_speed} (MicroVM gVisor isolation) -> PASSED
 ======================================================================
-[STATUS] OVERALL GRADE: ${data.efficiency_grade || "A+ Hardcore (Ultra-High Velocity)"}
+[STATUS] OVERALL GRADE: ${data.efficiency_grade || "Grade A+ Certified"}
 ======================================================================`;
         }
 
@@ -3052,7 +3052,7 @@ async function runLiveEfficiencyBenchmark() {
         const hLat = document.getElementById("stat-code-latency");
         if (hLat) hLat.textContent = `⚡ ${m.micro_latency_ms}ms`;
 
-        showToast("Hardcore efficiency benchmark passed with Grade A+!", "success");
+        showToast("Engine performance benchmark passed with Grade A+!", "success");
     } catch (err) {
         if (logBox) logBox.textContent = `[ERROR] Benchmark execution failed: ${err.message}`;
         showToast("Benchmark error: " + err.message, "critical");

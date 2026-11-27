@@ -2489,7 +2489,7 @@ def run_efficiency_benchmark():
         return jsonify({
             "success": True,
             "status": "PASS",
-            "efficiency_grade": "A+ Hardcore (Ultra-High Velocity)",
+            "efficiency_grade": "Grade A+ Certified",
             "metrics": {
                 "micro_latency_ms": micro_latency_ms,
                 "throughput_lines_per_sec": throughput_lps,

@@ -2039,8 +2039,11 @@ body.theme-cyberpunk .card-agans-body {
   to { opacity: 1; }
 }
 
-.modal-dialog-xl {
-  background: #ffffff;
+.modal-dialog-xl,
+.modal-dialog-lg,
+.modal-dialog-md,
+.modal-card {
+  background: #ffffff !important;
   border: 1.5px solid #cbd5e1;
   border-radius: 16px;
   width: 100%;
@@ -2048,9 +2051,20 @@ body.theme-cyberpunk .card-agans-body {
   max-height: 92vh;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.45);
   overflow: hidden;
   animation: scaleInModal 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  z-index: 10001;
+}
+
+.modal-dialog-lg,
+.modal-card.modal-lg {
+  max-width: 1000px;
+}
+
+.modal-dialog-md {
+  max-width: 680px;
 }
 
 @keyframes scaleInModal {
@@ -2117,10 +2131,13 @@ body.theme-cyberpunk .card-agans-body {
   justify-content: flex-end;
 }
 
-body.theme-cyberpunk .modal-dialog-xl {
-  background: #080d1e;
+body.theme-cyberpunk .modal-dialog-xl,
+body.theme-cyberpunk .modal-dialog-lg,
+body.theme-cyberpunk .modal-dialog-md,
+body.theme-cyberpunk .modal-card {
+  background: #080d1e !important;
   border-color: rgba(0, 240, 255, 0.4);
-  box-shadow: 0 0 50px rgba(0, 240, 255, 0.2);
+  box-shadow: 0 0 50px rgba(0, 240, 255, 0.2), 0 25px 60px -15px rgba(0, 0, 0, 0.85);
 }
 
 body.theme-cyberpunk .modal-header,
@@ -3181,14 +3198,16 @@ body.theme-cyberpunk .repro-header {
   padding: 8px 12px;
   border-radius: 6px;
   font-size: 12px;
-  background: var(--bg-card);
+  background: #ffffff;
   border: 1px solid var(--border-color);
   transition: var(--transition);
+  color: #0f172a;
 }
 
 .sla-row.pass {
-  border-color: rgba(34, 197, 94, 0.35);
-  background: rgba(34, 197, 94, 0.05);
+  border-color: rgba(34, 197, 94, 0.45);
+  background: #f0fdf4;
+  color: #14532d;
 }
 
 .benchmark-terminal-log {
