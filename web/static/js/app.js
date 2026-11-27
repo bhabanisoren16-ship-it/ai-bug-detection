@@ -849,8 +849,9 @@ function renderFilteredCodeCards(highlights, sourceCode) {
                         <button class="btn btn-secondary btn-sm btn-verify-fix"
                                 data-diagnostic-id="${h.diagnostic_id || idx}"
                                 data-rule-id="${h.rule_id}"
-                                data-patch="${encodeURIComponent(diffText)}">
-                            <span>⚡</span> Apply Fix &amp; Verify (Rule 9)
+                                data-patch="${encodeURIComponent(diffText)}"
+                                title="Apply automated remediation and verify under Agans Rule 9">
+                            <span>⚡</span> Apply Fix &amp; Verify
                         </button>
                     </div>
                     <div class="diff-body">${diffLines}</div>
@@ -1397,8 +1398,8 @@ function renderFilteredCircuitCards(highlights) {
                     ` : ""}
 
                     <div class="circuit-btn-row">
-                        <button class="btn btn-primary btn-sm btn-verify-circuit-fix" data-rule="${escapeHtml(h.rule_id)}" data-card="${idx}" style="background: #15803d; border-color: #166534; font-size: 11px; padding: 4px 10px;">
-                            <span>⚡</span> Remediate &amp; Verify (Agans Rule 9)
+                        <button class="btn btn-primary btn-sm btn-verify-circuit-fix" data-rule="${escapeHtml(h.rule_id)}" data-card="${idx}" style="background: #15803d; border-color: #166534; font-size: 11px; padding: 4px 10px;" title="Apply circuit fix and mathematically prove timing slack under Agans Rule 9">
+                            <span>⚡</span> Remediate &amp; Verify
                         </button>
                     </div>
                 </div>
@@ -1677,7 +1678,7 @@ async function verifyFix(btn) {
     const currentCode = editor.value;
 
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner"></span> Verifying Fix (Rule 9)...';
+    btn.innerHTML = '<span class="spinner"></span> Verifying Fix...';
 
     try {
         const res = await fetch("/api/verify-fix", {
@@ -1699,7 +1700,7 @@ async function verifyFix(btn) {
             if (statusBox) {
                 statusBox.innerHTML = `
                     <div class="verify-status-banner pass" style="margin-top: 10px; padding: 10px 14px; background: #ecfccb; border: 1.5px solid #84cc16; border-radius: 6px; font-size: 12px; color: #1a2e05; font-weight: 600;">
-                        <strong>✅ Bug Fix Verified Successfully under Agans Rule 9!</strong><br>
+                        <strong>✅ Bug Fix Verified Successfully!</strong><br>
                         Defect <code>${escapeHtml(ruleId)}</code> eliminated with clean test execution and 0 regressions.
                     </div>
                 `;
@@ -1714,12 +1715,12 @@ async function verifyFix(btn) {
                     gutter.textContent = numbers;
                 }
             }
-            btn.innerHTML = '<span>✅</span> Verified Clean (Rule 9)';
+            btn.innerHTML = '<span>✅</span> Verified Clean';
             btn.classList.remove("btn-secondary");
             btn.classList.add("btn-primary");
             btn.disabled = true;
 
-            showToast(`Defect ${ruleId} verified clean under Agans Rule 9!`, "success");
+            showToast(`Defect ${ruleId} verified clean!`, "success");
 
             // Decrement remaining bug counter in stats bar for instant UI feedback
             const statTotal = document.getElementById("stat-code-total");
@@ -1736,13 +1737,13 @@ async function verifyFix(btn) {
                 `;
             }
             btn.disabled = false;
-            btn.innerHTML = '<span>⚡</span> Retry Fix (Rule 9)';
+            btn.innerHTML = '<span>⚡</span> Retry Fix';
             showToast("Verification failed: " + (data.message || "Regression detected"), "error");
         }
     } catch (err) {
         showToast("Verification error: " + err.message, "error");
         btn.disabled = false;
-        btn.innerHTML = '<span>⚡</span> Apply Fix &amp; Verify (Rule 9)';
+        btn.innerHTML = '<span>⚡</span> Apply Fix &amp; Verify';
     }
 }
 

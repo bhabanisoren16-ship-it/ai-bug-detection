@@ -2053,15 +2053,18 @@ body.theme-cyberpunk .card-agans-body {
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(15, 23, 42, 0.65);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 10000;
   padding: 24px;
   animation: fadeInModal 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  transform: translateZ(0);
 }
 
 @keyframes fadeInModal {
@@ -2079,6 +2082,8 @@ body.theme-cyberpunk .card-agans-body {
 .modal-dialog-md,
 .modal-card {
   background: #ffffff !important;
+  background-color: #ffffff !important;
+  opacity: 1 !important;
   border: 1.5px solid #cbd5e1;
   border-radius: 16px;
   width: 100%;
@@ -2091,6 +2096,9 @@ body.theme-cyberpunk .card-agans-body {
   animation: scaleInModal 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   position: relative;
   z-index: 10001;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  transform: translateZ(0);
 }
 
 .modal-dialog-lg,
@@ -2125,7 +2133,8 @@ body.theme-cyberpunk .card-agans-body {
 
 .modal-header {
   padding: 16px 24px;
-  background: #f8fafc;
+  background: #f8fafc !important;
+  background-color: #f8fafc !important;
   border-bottom: 1.5px solid #e2e8f0;
   display: flex;
   align-items: center;
@@ -2172,11 +2181,15 @@ body.theme-cyberpunk .card-agans-body {
   padding: 24px;
   overflow-y: auto;
   flex: 1;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  opacity: 1 !important;
 }
 
 .modal-footer {
   padding: 12px 24px;
-  background: #f8fafc;
+  background: #f8fafc !important;
+  background-color: #f8fafc !important;
   border-top: 1px solid #e2e8f0;
   display: flex;
   justify-content: flex-end;
@@ -2187,14 +2200,21 @@ body.theme-cyberpunk .modal-dialog-lg,
 body.theme-cyberpunk .modal-dialog-md,
 body.theme-cyberpunk .modal-card {
   background: #080d1e !important;
+  background-color: #080d1e !important;
   border-color: rgba(0, 240, 255, 0.4);
   box-shadow: 0 0 50px rgba(0, 240, 255, 0.2), 0 25px 60px -15px rgba(0, 0, 0, 0.85);
 }
 
 body.theme-cyberpunk .modal-header,
 body.theme-cyberpunk .modal-footer {
-  background: #060916;
+  background: #060916 !important;
+  background-color: #060916 !important;
   border-color: rgba(0, 240, 255, 0.2);
+}
+
+body.theme-cyberpunk .modal-body {
+  background: #080d1e !important;
+  background-color: #080d1e !important;
 }
 
 body.theme-cyberpunk .modal-title {
@@ -3177,13 +3197,14 @@ body.theme-cyberpunk .repro-header {
 }
 
 .efficiency-metric-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 10px;
   padding: 14px;
   position: relative;
   transition: var(--transition);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
   will-change: transform, box-shadow;
 }
 
@@ -3223,10 +3244,10 @@ body.theme-cyberpunk .repro-header {
 
 .metric-progress-track {
   height: 5px;
-  background: var(--bg-gutter);
+  background: #f1f5f9;
   border-radius: 999px;
   overflow: hidden;
-  border: 1px solid var(--border-color);
+  border: 1px solid #cbd5e1;
 }
 
 .metric-progress-fill {
@@ -3249,15 +3270,20 @@ body.theme-cyberpunk .repro-header {
   padding: 8px 12px;
   border-radius: 6px;
   font-size: 12px;
-  background: #ffffff;
-  border: 1px solid var(--border-color);
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  border: 1px solid #e2e8f0;
   transition: var(--transition);
   color: #0f172a;
 }
 
 .sla-row.pass {
   border-color: rgba(34, 197, 94, 0.45);
-  background: #f0fdf4;
+  background: #f0fdf4 !important;
+  background-color: #f0fdf4 !important;
+  color: #14532d;
+  font-weight: 600;
+}
   color: #14532d;
 }
 
