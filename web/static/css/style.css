@@ -3380,5 +3380,9 @@ body.theme-cyberpunk .benchmark-terminal-log {
   color: #00f0ff;
 }
 
+#quality-gate-pill {
+  display: none !important;
+}
+
 
 

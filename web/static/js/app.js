@@ -748,6 +748,7 @@ function renderCodeResults(data, sourceCode) {
     // Update CI/CD Quality Gate Pill (Blueprint Section 2 & 5)
     const qgPill = document.getElementById("quality-gate-pill");
     if (qgPill) {
+        qgPill.style.display = "none";
         const qg = data.quality_gate;
         if (qg && qg.merge_status === "BLOCKED") {
             qgPill.style.background = "rgba(239, 68, 68, 0.15)";
