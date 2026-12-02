@@ -14,7 +14,8 @@
     <meta name="claudebot" content="noindex, nofollow">
     <meta name="google" content="notranslate, nopagereadaloud">
     <title>AI Bug Detection &amp; Highlighting System</title>
-    <link rel="stylesheet" href="/static/css/style.css?v=33.0">
+    <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg?v=34.0">
+    <link rel="stylesheet" href="/static/css/style.css?v=34.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -24,7 +25,42 @@
     <!-- Top Application Bar -->
     <header class="app-header">
         <div class="brand">
-            <div class="brand-icon">⚡</div>
+            <div class="brand-icon" aria-label="AI Bug Detection &amp; Highlighting System Logo">
+                <svg class="brand-logo-svg" viewBox="0 0 48 48" width="42" height="42" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="brandShieldLight" x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#1558C9"/>
+                            <stop offset="100%" stop-color="#0B2A6B"/>
+                        </linearGradient>
+                        <linearGradient id="brandShieldCyber" x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#0D1B3E"/>
+                            <stop offset="100%" stop-color="#040817"/>
+                        </linearGradient>
+                        <linearGradient id="brandBeamGrad" x1="9" y1="25.5" x2="39" y2="25.5" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#D4FF24" stop-opacity="0.25"/>
+                            <stop offset="50%" stop-color="#D4FF24" stop-opacity="1"/>
+                            <stop offset="100%" stop-color="#D4FF24" stop-opacity="0.25"/>
+                        </linearGradient>
+                    </defs>
+                    <!-- Circuit IC Leads (Hardware / Phase 2) -->
+                    <path class="logo-pins" d="M4.5 17H9M4.5 24H9M4.5 31H9M39 17H43.5M39 24H43.5M39 31H43.5" stroke-width="2.4" stroke-linecap="round"/>
+                    <!-- Hexagonal Security & Verification Shield -->
+                    <path class="logo-shield" d="M24 3.5L40 12.2V35.8L24 44.5L8 35.8V12.2L24 3.5Z" stroke-width="1.8" stroke-linejoin="round"/>
+                    <!-- Code AST Antennae (Software / Phase 1) -->
+                    <path class="logo-antennae" d="M18.5 13.5L21 16.5M29.5 13.5L27 16.5" stroke-width="2.2" stroke-linecap="round"/>
+                    <!-- Core Bug Silhouette -->
+                    <circle class="logo-bug-fill" cx="24" cy="18.2" r="3.4"/>
+                    <rect class="logo-bug-fill" x="17.5" y="20.5" width="13" height="14.5" rx="6.5"/>
+                    <line class="logo-bug-split" x1="24" y1="21.5" x2="24" y2="34.2" stroke-width="1.8" stroke-linecap="round"/>
+                    <!-- Segmented Circuit Legs -->
+                    <path class="logo-legs" d="M17.5 23.5L13.5 21.5M17 27.5H13M17.8 31.5L14 34M30.5 23.5L34.5 21.5M31 27.5H35M30.2 31.5L34 34" stroke-width="2" stroke-linecap="round"/>
+                    <!-- AI Defect Highlighting Scan Beam -->
+                    <g class="logo-scan-beam">
+                        <line x1="9.5" y1="25.5" x2="38.5" y2="25.5" stroke="url(#brandBeamGrad)" stroke-width="2.5" stroke-linecap="round"/>
+                        <circle cx="24" cy="25.5" r="2.2" fill="#D4FF24"/>
+                    </g>
+                </svg>
+            </div>
             <div>
                 <div class="brand-title">AI Bug Detection &amp; Highlighting System</div>
                 <div class="brand-subtitle">Dual-Phase Automated Defect Localization &amp; Multi-Layer Visual Highlighting</div>
@@ -881,6 +917,6 @@
     <!-- Floating Toast Notifications -->
     <div id="toast-container" class="toast-container"></div>
 
-    <script src="/static/js/app.js?v=33.0"></script>
+    <script src="/static/js/app.js?v=34.0"></script>
 </body>
 </html>
