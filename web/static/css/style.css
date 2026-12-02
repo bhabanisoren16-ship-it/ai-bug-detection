@@ -195,56 +195,90 @@ body {
   width: 42px;
   height: 42px;
   display: block;
-  filter: drop-shadow(0 2px 6px rgba(21, 88, 201, 0.22));
+  filter: drop-shadow(0 2px 6px rgba(21, 88, 201, 0.12));
 }
 
 .brand:hover .brand-icon {
   transform: translateY(-1px) scale(1.04);
 }
 
-.logo-squircle {
-  fill: url(#brandBgLight);
-  stroke: rgba(96, 165, 250, 0.45);
+.logo-tile {
+  fill: url(#brandTileLight);
+  stroke: #BFDBFE;
 }
 
 .logo-brackets {
+  stroke: #1558C9;
+}
+
+.logo-legs {
+  stroke: #3B82F6;
+}
+
+.logo-antennae {
+  stroke: #0F172A;
+}
+
+.logo-bug-head {
+  fill: #0F172A;
+}
+
+.logo-bug-body {
+  fill: url(#brandBugLight);
+}
+
+.logo-bug-seam {
   stroke: #FFFFFF;
 }
 
-.logo-trace {
-  stroke: #7DD3FC;
+.logo-defect-ping {
+  fill: #EF4444;
+  stroke: #FFFFFF;
+  animation: logoAlertPulse 2.4s ease-in-out infinite;
+  transform-origin: 33.5px 14.5px;
 }
 
-.logo-defect-ring {
-  stroke: rgba(212, 255, 36, 0.5);
-  animation: logoPulseRing 2.6s ease-in-out infinite;
-  transform-origin: 24px 24px;
-}
-
-.logo-defect-dot {
-  fill: #D4FF24;
-}
-
-@keyframes logoPulseRing {
-  0%, 100% { transform: scale(1); stroke-opacity: 0.45; }
-  50% { transform: scale(1.18); stroke-opacity: 0.9; }
+@keyframes logoAlertPulse {
+  0%, 100% { transform: scale(1); opacity: 0.95; }
+  50% { transform: scale(1.18); opacity: 1; }
 }
 
 body.theme-cyberpunk .brand-logo-svg {
-  filter: drop-shadow(0 0 10px rgba(0, 240, 255, 0.38));
+  filter: drop-shadow(0 0 10px rgba(0, 240, 255, 0.35));
 }
 
-body.theme-cyberpunk .logo-squircle {
-  fill: url(#brandBgCyber);
-  stroke: #00F0FF;
+body.theme-cyberpunk .logo-tile {
+  fill: url(#brandTileCyber);
+  stroke: rgba(0, 240, 255, 0.55);
 }
 
 body.theme-cyberpunk .logo-brackets {
+  stroke: #00F0FF;
+}
+
+body.theme-cyberpunk .logo-legs {
+  stroke: #67E8F9;
+}
+
+body.theme-cyberpunk .logo-antennae {
   stroke: #F8FAFC;
 }
 
-body.theme-cyberpunk .logo-trace {
-  stroke: #00F0FF;
+body.theme-cyberpunk .logo-bug-head {
+  fill: #F8FAFC;
+}
+
+body.theme-cyberpunk .logo-bug-body {
+  fill: url(#brandBugCyber);
+}
+
+body.theme-cyberpunk .logo-bug-seam {
+  stroke: #080D1E;
+}
+
+body.theme-cyberpunk .logo-defect-ping {
+  fill: #D4FF24;
+  stroke: #080D1E;
 }
 
 .brand-title {
