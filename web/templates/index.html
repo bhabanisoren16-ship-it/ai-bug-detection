@@ -14,8 +14,8 @@
     <meta name="claudebot" content="noindex, nofollow">
     <meta name="google" content="notranslate, nopagereadaloud">
     <title>AI Bug Detection &amp; Highlighting System</title>
-    <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg?v=39.0">
-    <link rel="stylesheet" href="/static/css/style.css?v=39.0">
+    <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg?v=40.0">
+    <link rel="stylesheet" href="/static/css/style.css?v=40.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -175,6 +175,7 @@
                             <span>📝</span> Source Code Editor
                         </div>
                         <div class="panel-actions sample-btn-group">
+                            <button id="btn-sample-blank" class="btn btn-secondary btn-sm sample-pill active-sample" title="Blank editor (Default)">Blank</button>
                             <button id="btn-sample-py" class="btn btn-secondary btn-sm sample-pill">Python</button>
                             <button id="btn-sample-c" class="btn btn-secondary btn-sm sample-pill">C / C++</button>
                             <button id="btn-sample-sqli" class="btn btn-secondary btn-sm sample-pill" title="Load Multi-File Taint &amp; SQLi Attack Vector">Taint / SQLi</button>
@@ -295,6 +296,7 @@
                             <span>📐</span> Netlist Console
                         </div>
                         <div class="panel-actions sample-btn-group">
+                            <button id="btn-sample-netlist-blank" class="btn btn-secondary btn-sm sample-pill active-sample" title="Blank netlist console (Default)">Blank</button>
                             <button id="btn-sample-alu" class="btn btn-secondary btn-sm sample-pill" title="Load ALU Pipeline (STA Slack Violation &amp; Asynchronous CDC Crossing)">ALU Pipeline (STA/CDC)</button>
                             <button id="btn-sample-loop" class="btn btn-secondary btn-sm sample-pill" title="Load Sequential Logic (Combinational Feedback Loop &amp; Floating Net ERC)">Sequential Loop (ERC)</button>
                             <button id="btn-sample-spice" class="btn btn-secondary btn-sm sample-pill" title="Load SPICE Power IR-Drop Voltage Droop &amp; Hardware Trojan Test Port">SPICE Power &amp; Security</button>
@@ -911,6 +913,6 @@
     <!-- Floating Toast Notifications -->
     <div id="toast-container" class="toast-container"></div>
 
-    <script src="/static/js/app.js?v=39.0"></script>
+    <script src="/static/js/app.js?v=40.0"></script>
 </body>
 </html>

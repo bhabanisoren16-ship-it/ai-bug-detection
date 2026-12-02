@@ -110,16 +110,9 @@ document.addEventListener("DOMContentLoaded", () => {
     loadCatalogRules();
     loadAgansRules();
 
-    // Start with blank editors every time the site opens; samples load only when clicked
-    const codeEd = document.getElementById("code-editor");
-    const codeGut = document.getElementById("code-gutter");
-    const netEd = document.getElementById("netlist-editor");
-    const netGut = document.getElementById("netlist-gutter");
-    if (codeEd) codeEd.value = "";
-    if (codeGut) codeGut.textContent = "1\n";
-    if (netEd) netEd.value = "";
-    if (netGut) netGut.textContent = "1\n";
-    document.querySelectorAll(".sample-pill").forEach((pill) => pill.classList.remove("active-sample"));
+    // Start with Blank section active by default every time the site opens
+    resetCodeToBlank(false);
+    resetNetlistToBlank(false);
 });
 
 // ── Smooth Modal Close Helper ───────────────────────────────────────────────
@@ -657,6 +650,93 @@ const SAMPLE_NETLIST_SPICE = {
 
 const SAMPLE_NETLIST = SAMPLE_NETLIST_ALU;
 
+function resetCodeToBlank(shouldFocus = true) {
+    const editor = document.getElementById("code-editor");
+    const gutter = document.getElementById("code-gutter");
+    const badge = document.getElementById("code-file-badge");
+    const results = document.getElementById("code-results");
+    if (editor) editor.value = "";
+    if (gutter) gutter.textContent = "1\n";
+    if (badge) {
+        badge.style.display = "none";
+        badge.textContent = "";
+    }
+
+    const total = document.getElementById("stat-code-total");
+    const crit = document.getElementById("stat-code-crit");
+    const warn = document.getElementById("stat-code-warn");
+    const status = document.getElementById("stat-code-status");
+    if (total) total.textContent = "0";
+    if (crit) crit.textContent = "0";
+    if (warn) warn.textContent = "0";
+    if (status) {
+        status.textContent = "CLEAN";
+        status.style.color = "var(--color-success)";
+    }
+
+    if (results) {
+        results.innerHTML = `
+            <div class="empty-state">
+                <div class="empty-icon">🔍</div>
+                <p><strong>Ready for Inspection</strong><br>Click "Run Bug Detection" to locate defect lines, causal taint trails, and generate automated fix patches.</p>
+            </div>
+        `;
+    }
+
+    window.currentPhase1Data = null;
+    window.currentSourceCode = "";
+
+    ["btn-sample-blank", "btn-sample-py", "btn-sample-c", "btn-sample-sqli", "btn-sample-race", "btn-sample-secrets"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle("active-sample", id === "btn-sample-blank");
+    });
+
+    if (shouldFocus && editor) editor.focus();
+}
+
+function resetNetlistToBlank(shouldFocus = true) {
+    const editor = document.getElementById("netlist-editor");
+    const gutter = document.getElementById("netlist-gutter");
+    const badge = document.getElementById("netlist-file-badge");
+    const results = document.getElementById("circuit-results");
+    if (editor) editor.value = "";
+    if (gutter) gutter.textContent = "1\n";
+    if (badge) {
+        badge.style.display = "none";
+        badge.textContent = "";
+    }
+
+    const total = document.getElementById("stat-circ-total");
+    const crit = document.getElementById("stat-circ-crit");
+    const violet = document.getElementById("stat-circ-violet");
+    const status = document.getElementById("stat-circ-status");
+    if (total) total.textContent = "0";
+    if (crit) crit.textContent = "0";
+    if (violet) violet.textContent = "0";
+    if (status) {
+        status.textContent = "CLEAN";
+        status.style.color = "var(--color-success)";
+    }
+
+    if (results) {
+        results.innerHTML = `
+            <div class="empty-state">
+                <div class="empty-icon">🔌</div>
+                <p><strong>Ready for Circuit Verification</strong><br>Click "Verify Circuit Netlist" to verify setup/hold slacks, asynchronous clock crossings, and floating pins.</p>
+            </div>
+        `;
+    }
+
+    window.currentCircuitData = null;
+
+    ["btn-sample-netlist-blank", "btn-sample-alu", "btn-sample-loop", "btn-sample-spice"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle("active-sample", id === "btn-sample-netlist-blank");
+    });
+
+    if (shouldFocus && editor) editor.focus();
+}
+
 function loadSampleCode(type) {
     const editor = document.getElementById("code-editor");
     const gutter = document.getElementById("code-gutter");
@@ -670,12 +750,14 @@ function loadSampleCode(type) {
         gutter.textContent = numbers;
     }
 
+    const btnBlank = document.getElementById("btn-sample-blank");
     const btnPy = document.getElementById("btn-sample-py");
     const btnC = document.getElementById("btn-sample-c");
     const btnSqli = document.getElementById("btn-sample-sqli");
     const btnRace = document.getElementById("btn-sample-race");
     const btnSec = document.getElementById("btn-sample-secrets");
 
+    if (btnBlank) btnBlank.classList.remove("active-sample");
     if (btnPy) btnPy.classList.toggle("active-sample", type === "python");
     if (btnC) btnC.classList.toggle("active-sample", type === "c");
     if (btnSqli) btnSqli.classList.toggle("active-sample", type === "sqli");
@@ -699,9 +781,11 @@ function loadSampleNetlist(netlistObj, sampleKey = "alu") {
         gutter.textContent = numbers;
     }
 
+    const btnNetBlank = document.getElementById("btn-sample-netlist-blank");
     const btnAlu = document.getElementById("btn-sample-alu");
     const btnLoop = document.getElementById("btn-sample-loop");
     const btnSpice = document.getElementById("btn-sample-spice");
+    if (btnNetBlank) btnNetBlank.classList.remove("active-sample");
     if (btnAlu) btnAlu.classList.toggle("active-sample", sampleKey === "alu");
     if (btnLoop) btnLoop.classList.toggle("active-sample", sampleKey === "loop");
     if (btnSpice) btnSpice.classList.toggle("active-sample", sampleKey === "spice");
@@ -711,6 +795,8 @@ function loadSampleNetlist(netlistObj, sampleKey = "alu") {
 }
 
 function initSampleButtons() {
+    const btnBlank = document.getElementById("btn-sample-blank");
+    const btnNetBlank = document.getElementById("btn-sample-netlist-blank");
     const btnPython = document.getElementById("btn-sample-py");
     const btnC = document.getElementById("btn-sample-c");
     const btnSqli = document.getElementById("btn-sample-sqli");
@@ -722,6 +808,8 @@ function initSampleButtons() {
     const btnSampleLoop = document.getElementById("btn-sample-loop");
     const btnSampleSpice = document.getElementById("btn-sample-spice");
 
+    if (btnBlank) btnBlank.addEventListener("click", () => resetCodeToBlank(true));
+    if (btnNetBlank) btnNetBlank.addEventListener("click", () => resetNetlistToBlank(true));
     if (btnPython) btnPython.addEventListener("click", () => loadSampleCode("python"));
     if (btnC) btnC.addEventListener("click", () => loadSampleCode("c"));
     if (btnSqli) btnSqli.addEventListener("click", () => loadSampleCode("sqli"));
