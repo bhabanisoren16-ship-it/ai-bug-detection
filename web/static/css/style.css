@@ -202,61 +202,49 @@ body {
   transform: translateY(-1px) scale(1.04);
 }
 
-.logo-pins {
-  stroke: #1558C9;
+.logo-squircle {
+  fill: url(#brandBgLight);
+  stroke: rgba(96, 165, 250, 0.45);
 }
 
-.logo-shield {
-  fill: url(#brandShieldLight);
-  stroke: #38BDF8;
+.logo-brackets {
+  stroke: #FFFFFF;
 }
 
-.logo-antennae {
-  stroke: #93C5FD;
+.logo-trace {
+  stroke: #7DD3FC;
 }
 
-.logo-bug-fill {
-  fill: #FFFFFF;
+.logo-defect-ring {
+  stroke: rgba(212, 255, 36, 0.5);
+  animation: logoPulseRing 2.6s ease-in-out infinite;
+  transform-origin: 24px 24px;
 }
 
-.logo-bug-split {
-  stroke: #1558C9;
+.logo-defect-dot {
+  fill: #D4FF24;
 }
 
-.logo-legs {
-  stroke: #BAE6FD;
-}
-
-.logo-scan-beam {
-  animation: logoScanSweep 2.8s ease-in-out infinite;
-  transform-origin: center;
-}
-
-@keyframes logoScanSweep {
-  0%, 100% { transform: translateY(-1.5px); opacity: 0.92; }
-  50% { transform: translateY(2px); opacity: 1; }
+@keyframes logoPulseRing {
+  0%, 100% { transform: scale(1); stroke-opacity: 0.45; }
+  50% { transform: scale(1.18); stroke-opacity: 0.9; }
 }
 
 body.theme-cyberpunk .brand-logo-svg {
   filter: drop-shadow(0 0 10px rgba(0, 240, 255, 0.38));
 }
 
-body.theme-cyberpunk .logo-pins {
+body.theme-cyberpunk .logo-squircle {
+  fill: url(#brandBgCyber);
   stroke: #00F0FF;
 }
 
-body.theme-cyberpunk .logo-shield {
-  fill: url(#brandShieldCyber);
+body.theme-cyberpunk .logo-brackets {
+  stroke: #F8FAFC;
+}
+
+body.theme-cyberpunk .logo-trace {
   stroke: #00F0FF;
-}
-
-body.theme-cyberpunk .logo-antennae,
-body.theme-cyberpunk .logo-legs {
-  stroke: #67E8F9;
-}
-
-body.theme-cyberpunk .logo-bug-split {
-  stroke: #080D1E;
 }
 
 .brand-title {

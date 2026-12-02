@@ -1,36 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none">
   <defs>
-    <linearGradient id="shieldGrad" x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#1558C9"/>
-      <stop offset="100%" stop-color="#0B2A6B"/>
-    </linearGradient>
-    <linearGradient id="beamGrad" x1="9" y1="24" x2="39" y2="24" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#D4FF24" stop-opacity="0.25"/>
-      <stop offset="50%" stop-color="#D4FF24" stop-opacity="1"/>
-      <stop offset="100%" stop-color="#D4FF24" stop-opacity="0.25"/>
+    <linearGradient id="bgGrad" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="55%" stop-color="#1558C9"/>
+      <stop offset="100%" stop-color="#0F2D7A"/>
     </linearGradient>
   </defs>
 
-  <!-- Circuit Trace Pins (Hardware / Phase 2) -->
-  <path d="M5 17H9M5 24H9M5 31H9M39 17H43M39 24H43M39 31H43" stroke="#1558C9" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- Modern Squircle App Icon -->
+  <rect x="3" y="3" width="42" height="42" rx="12" fill="url(#bgGrad)" stroke="#60A5FA" stroke-opacity="0.45" stroke-width="1.5"/>
 
-  <!-- Hexagonal Security Shield Badge -->
-  <path d="M24 3.5L40 12.2V35.8L24 44.5L8 35.8V12.2L24 3.5Z" fill="url(#shieldGrad)" stroke="#38BDF8" stroke-width="1.8" stroke-linejoin="round"/>
+  <!-- Code Angle Brackets (Software AST) -->
+  <path d="M17.5 17L11 24L17.5 31" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M30.5 17L37 24L30.5 31" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
 
-  <!-- Bug Antennae / Code Brackets (Software / Phase 1) -->
-  <path d="M18.5 13.5L21 16.5M29.5 13.5L27 16.5" stroke="#93C5FD" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Circuit Trace Slash (Hardware & Logic Path) -->
+  <path d="M21 31.5L27 16.5" stroke="#7DD3FC" stroke-width="2.8" stroke-linecap="round"/>
 
-  <!-- Stylized Bug Core -->
-  <circle cx="24" cy="18.2" r="3.4" fill="#FFFFFF"/>
-  <rect x="17.5" y="20.5" width="13" height="14.5" rx="6.5" fill="#FFFFFF"/>
-  <!-- Bug Center Wing Split -->
-  <line x1="24" y1="21.5" x2="24" y2="34.2" stroke="#1558C9" stroke-width="1.8" stroke-linecap="round"/>
-
-  <!-- Bug Legs / IC Leads -->
-  <path d="M17.5 23.5L13.5 21.5M17 27.5H13M17.8 31.5L14 34" stroke="#BAE6FD" stroke-width="2" stroke-linecap="round"/>
-  <path d="M30.5 23.5L34.5 21.5M31 27.5H35M30.2 31.5L34 34" stroke="#BAE6FD" stroke-width="2" stroke-linecap="round"/>
-
-  <!-- AI Defect Highlighting Laser Beam -->
-  <line x1="9.5" y1="25.5" x2="38.5" y2="25.5" stroke="url(#beamGrad)" stroke-width="2.6" stroke-linecap="round"/>
-  <circle cx="24" cy="25.5" r="2.2" fill="#D4FF24"/>
+  <!-- AI Defect Highlight Target Node -->
+  <circle cx="24" cy="24" r="5.5" stroke="#D4FF24" stroke-opacity="0.45" stroke-width="1.6"/>
+  <circle cx="24" cy="24" r="2.8" fill="#D4FF24"/>
 </svg>
