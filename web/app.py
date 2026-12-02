@@ -94,28 +94,90 @@ app = Flask(
     template_folder=str(Path(__file__).resolve().parent / "templates"),
     static_folder=str(Path(__file__).resolve().parent / "static"),
 )
-CORS(app)
+# Strict Zero-Trust CORS: restrict API cross-origin access to trusted origins only
+CORS(
+    app,
+    resources={
+        r"/api/*": {
+            "origins": [
+                r"^https://ai-bugdetection\.vercel\.app$",
+                r"^https://ai-bug-detection[a-z0-9-]*\.vercel\.app$",
+                r"^http://(localhost|127\.0\.0\.1)(:\d+)?$",
+            ]
+        }
+    },
+)
 
 # ── Google Defense-in-Depth Web Shield Configuration ─────────────────────────
 app.config['MAX_CONTENT_LENGTH'] = 2 * 1024 * 1024  # 2MB defensive limit against memory DoS
 app.config['JSON_SORT_KEYS'] = False
 
+# Precompiled module-level patterns for hot-path scanner & error scrubbing
+_PATH_REDACT_WIN_RE = re.compile(r'[a-zA-Z]:\\[^"\'\s,)]+')
+_PATH_REDACT_POSIX_RE = re.compile(r'/(?:home|Users|usr|etc|var|tmp)/[^"\'\s,)]+')
+_SECRET_ASSIGN_RE = re.compile(
+    r'([A-Za-z0-9_]*(?:api_key|secret|password|auth_token|private_key|token)[A-Za-z0-9_]*)\s*=\s*["\']([^"\']{8,})["\']',
+    re.IGNORECASE,
+)
+_WEAK_HASH_RE = re.compile(r'\b(hashlib\.md5\(|hashlib\.sha1\(|Crypto\.Cipher\.DES\b)')
+_MUTABLE_PARAM_RE = re.compile(r'(\w+)\s*=\s*\[\]')
+
+_ALLOWED_HTTP_METHODS = frozenset({"GET", "POST", "HEAD", "OPTIONS"})
+_DISALLOWED_HTTP_METHODS = frozenset({"TRACE", "TRACK", "CONNECT"})
+
+
+def _multi_unquote(value: str, passes: int = 3) -> str:
+    """Iteratively URL-decode input up to N passes to neutralize double/triple-encoded WAF evasion."""
+    current = value
+    for _ in range(passes):
+        decoded = urllib.parse.unquote_plus(current)
+        if decoded == current:
+            break
+        current = decoded
+    return current
+
 
 class GoogleDefenseRateLimiter:
-    """Google BeyondCorp Zero-Trust Anti-DDoS and Request Throttling Defense."""
+    """Memory-bounded Zero-Trust Anti-DDoS rate limiter and repeat-offender quarantine."""
 
-    def __init__(self, limit: int = 240, window_seconds: float = 60.0):
+    def __init__(self, limit: int = 240, window_seconds: float = 60.0, max_tracked_ips: int = 4096):
         self.limit = limit
         self.window = window_seconds
+        self.max_tracked_ips = max_tracked_ips
         self.requests: Dict[str, List[float]] = {}
+        self.violations: Dict[str, List[float]] = {}
         self._lock = threading.Lock()
+
+    def _prune_stale(self, now: float) -> None:
+        """Evict expired IP buckets to maintain strict memory bounds under IP-rotation attacks."""
+        cutoff = now - self.window
+        self.requests = {
+            ip: [t for t in ts if t > cutoff]
+            for ip, ts in self.requests.items()
+        }
+        self.requests = {ip: ts for ip, ts in self.requests.items() if ts}
+        if len(self.requests) > self.max_tracked_ips:
+            # Drop oldest entries if still above cap
+            for ip in list(self.requests.keys())[: len(self.requests) - self.max_tracked_ips]:
+                self.requests.pop(ip, None)
+
+        v_cutoff = now - (self.window * 5)
+        self.violations = {
+            ip: [t for t in ts if t > v_cutoff]
+            for ip, ts in self.violations.items()
+        }
+        self.violations = {ip: ts for ip, ts in self.violations.items() if ts}
 
     def is_allowed(self, client_ip: str) -> bool:
         now = time.time()
         with self._lock:
-            times = self.requests.get(client_ip, [])
+            if client_ip not in self.requests and len(self.requests) >= self.max_tracked_ips:
+                self._prune_stale(now)
+                while len(self.requests) >= self.max_tracked_ips:
+                    oldest_ip = next(iter(self.requests))
+                    self.requests.pop(oldest_ip, None)
             cutoff = now - self.window
-            times = [t for t in times if t > cutoff]
+            times = [t for t in self.requests.get(client_ip, []) if t > cutoff]
             if len(times) >= self.limit:
                 self.requests[client_ip] = times
                 return False
@@ -123,9 +185,33 @@ class GoogleDefenseRateLimiter:
             self.requests[client_ip] = times
             return True
 
+    def record_violation(self, client_ip: str) -> int:
+        """Record a WAF/bot violation and return recent strike count."""
+        now = time.time()
+        with self._lock:
+            v_cutoff = now - (self.window * 5)
+            strikes = [t for t in self.violations.get(client_ip, []) if t > v_cutoff]
+            strikes.append(now)
+            self.violations[client_ip] = strikes
+            if len(self.violations) >= self.max_tracked_ips:
+                self._prune_stale(now)
+            return len(strikes)
+
+    def is_quarantined(self, client_ip: str, threshold: int = 12) -> bool:
+        now = time.time()
+        with self._lock:
+            v_cutoff = now - (self.window * 5)
+            strikes = [t for t in self.violations.get(client_ip, []) if t > v_cutoff]
+            if strikes:
+                self.violations[client_ip] = strikes
+            else:
+                self.violations.pop(client_ip, None)
+            return len(strikes) >= threshold
+
     def reset(self):
         with self._lock:
             self.requests.clear()
+            self.violations.clear()
 
 
 google_rate_limiter = GoogleDefenseRateLimiter(limit=240, window_seconds=60.0)
@@ -144,9 +230,35 @@ def enforce_google_defense_policies():
     if request.path == "/robots.txt":
         return None
 
+    client_ip = request.headers.get("X-Forwarded-For", request.remote_addr or "127.0.0.1").split(",")[0].strip()
+
+    # -1. Method Hardening: Reject dangerous HTTP tunneling / Cross-Site Tracing verbs
+    if request.method in _DISALLOWED_HTTP_METHODS or request.method not in _ALLOWED_HTTP_METHODS:
+        return jsonify({
+            "error": {
+                "code": 405,
+                "message": f"Method Not Allowed: HTTP {request.method} is prohibited under Zero-Trust policy.",
+                "status": "PERMISSION_DENIED",
+            },
+            "status_code": 405,
+            "shield_status": "METHOD_BLOCKED",
+        }), 405
+
+    # -0.5. Repeat-Offender Auto-Quarantine (disabled during unit tests)
+    if not app.config.get("TESTING", False) and google_rate_limiter.is_quarantined(client_ip):
+        return jsonify({
+            "error": {
+                "code": 403,
+                "message": "Access Denied: IP temporarily quarantined due to repeated exploit/bot violations.",
+                "status": "PERMISSION_DENIED",
+            },
+            "status_code": 403,
+            "shield_status": "REPEAT_OFFENDER_BLOCKED",
+        }), 403
+
     # 0. Active Google Access Lockout: forbid Google crawlers, bots, and services
     user_agent = request.headers.get("User-Agent", "").lower()
-    google_ua_signatures = [
+    google_ua_signatures = (
         "googlebot",
         "google-inspectiontool",
         "googleother",
@@ -157,8 +269,9 @@ def enforce_google_defense_policies():
         "google-read-aloud",
         "google-site-verification",
         "appengine-google",
-    ]
+    )
     if any(sig in user_agent for sig in google_ua_signatures) or any(k.lower().startswith("x-goog-") for k in request.headers.keys()):
+        google_rate_limiter.record_violation(client_ip)
         return jsonify({
             "error": {
                 "code": 403,
@@ -170,19 +283,21 @@ def enforce_google_defense_policies():
         }), 403
 
     # Comprehensive Bot, Scraper, and Hacker Scanner Lockout
-    bot_signatures = [
+    bot_signatures = (
         # AI Scrapers & Web Spiders
         "gptbot", "chatgpt-user", "claudebot", "anthropic-ai", "bytespider", "ccbot", "diffbot",
+        "perplexitybot", "cohere-ai", "omgilibot",
         # Automated HTTP Scrapers & Scripting Clients
         "curl/", "wget/", "python-requests", "python-urllib", "aiohttp", "httpx",
-        "scrapy", "go-http-client", "libwww-perl", "httpclient", "zgrab",
+        "scrapy", "go-http-client", "libwww-perl", "httpclient", "zgrab", "postmanruntime",
         "headlesschrome", "phantomjs", "selenium", "playwright", "puppeteer",
         # Hacker Scanners & Vulnerability Tools
-        "sqlmap", "nikto", "dirbuster", "gobuster", "ffuf", "wpscan", "nmap",
+        "sqlmap", "nikto", "dirbuster", "gobuster", "feroxbuster", "ffuf", "wpscan", "nmap",
         "nessus", "acunetix", "burpsuite", "openvas", "masscan", "zaproxy",
-        "nuclei", "censys", "shodan",
-    ]
+        "nuclei", "censys", "shodan", "hydra", "wfuzz", "w3af", "arachni", "skipfish",
+    )
     if any(sig in user_agent for sig in bot_signatures):
+        google_rate_limiter.record_violation(client_ip)
         return jsonify({
             "error": {
                 "code": 403,
@@ -193,16 +308,21 @@ def enforce_google_defense_policies():
             "shield_status": "BOT_ACCESS_FORBIDDEN",
         }), 403
 
-    # 0b. Web Application Firewall (WAF) Exploit & Reconnaissance Defense
-    path_lower = urllib.parse.unquote_plus(request.path.lower())
+    # 0b. Web Application Firewall (WAF) Multi-Pass Exploit & Reconnaissance Defense
+    path_lower = _multi_unquote(request.path.lower())
     raw_query = request.query_string.decode("utf-8", errors="ignore").lower()
-    unquoted_query = urllib.parse.unquote_plus(raw_query)
+    unquoted_query = _multi_unquote(raw_query)
     combined_query = f"{raw_query} {unquoted_query}"
-    hacker_probes = [
-        "/.env", "/.git", "/.svn", "/wp-admin", "/wp-login", "/phpmyadmin",
-        "/config.json", "/id_rsa", "/etc/passwd", "/etc/shadow", "win.ini", "boot.ini"
-    ]
+    hacker_probes = (
+        "/.env", "/.git", "/.svn", "/.hg", "/.ds_store", "/.htaccess", "/.htpasswd",
+        "/wp-admin", "/wp-login", "/wp-content", "/phpmyadmin", "/pma",
+        "/config.json", "/id_rsa", "/id_dsa", "/.aws", "/.ssh", "/docker-compose",
+        "/etc/passwd", "/etc/shadow", "/proc/self", "win.ini", "boot.ini",
+        "/server-status", "/actuator", "/swagger", "/api-docs", "/graphql",
+        "..", "169.254.169.254", "metadata.google.internal",
+    )
     if any(probe in path_lower for probe in hacker_probes):
+        google_rate_limiter.record_violation(client_ip)
         return jsonify({
             "error": {
                 "code": 403,
@@ -213,11 +333,17 @@ def enforce_google_defense_policies():
             "shield_status": "EXPLOIT_PAYLOAD_BLOCKED",
         }), 403
 
-    query_attack_signatures = [
-        "union select", "' or '1'='1", "sleep(", "benchmark(", "waitfor delay",
-        "<script", "javascript:", "${jndi:", "concat(", "xp_cmdshell"
-    ]
+    query_attack_signatures = (
+        "union select", "' or '1'='1", "\" or \"1\"=\"1", "sleep(", "benchmark(", "waitfor delay",
+        "<script", "javascript:", "onerror=", "onload=", "document.cookie",
+        "${jndi:", "concat(", "xp_cmdshell",
+        "{{", "__class__", "__mro__", "__subclasses__",
+        "<!entity", "<!doctype",
+        ";cat ", "|whoami", "`id`", "$(",
+        "169.254.169.254", "metadata.google.internal", "../", "..\\",
+    )
     if any(sig in combined_query for sig in query_attack_signatures):
+        google_rate_limiter.record_violation(client_ip)
         return jsonify({
             "error": {
                 "code": 403,
@@ -230,7 +356,7 @@ def enforce_google_defense_policies():
 
     # 1. Null byte injection check
     path_raw = request.environ.get("RAW_URI", request.path)
-    if "\x00" in path_raw or (request.query_string and b"\x00" in request.query_string):
+    if "\x00" in path_raw or "\x00" in path_lower or (request.query_string and b"\x00" in request.query_string) or "%00" in raw_query:
         return jsonify({
             "error": {
                 "code": 400,
@@ -242,7 +368,6 @@ def enforce_google_defense_policies():
 
     # 2. Rate limiting (bypassed in test environment)
     if not app.config.get("TESTING", False):
-        client_ip = request.headers.get("X-Forwarded-For", request.remote_addr or "127.0.0.1").split(",")[0].strip()
         if not google_rate_limiter.is_allowed(client_ip):
             resp = jsonify({
                 "error": {
@@ -352,28 +477,30 @@ def apply_security_defence_headers(response):
         "interest-cohort=(), screen-wake-lock=(), serial=(), web-share=()"
     )
 
-    # Google Strict Content Security Policy with HTTPS upgrade enforcement
+    # Google Strict Content Security Policy with HTTPS upgrade & form-action enforcement
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
         "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com data:; "
-        "img-src 'self' data: https:; "
+        "img-src 'self' data:; "
         "object-src 'none'; "
         "base-uri 'self'; "
+        "form-action 'self'; "
         "frame-ancestors 'self'; "
         "upgrade-insecure-requests; "
         "connect-src 'self'"
     )
 
+    response.headers.pop("X-Powered-By", None)
     return response
 
 
 def _sanitize_error_msg(exc: Exception) -> str:
     """Scrub local filesystem paths and environment details from public error responses."""
     msg = str(exc)
-    msg = re.sub(r'[a-zA-Z]:\\[^"\'\s,)]+', '<redacted_path>', msg)
-    msg = re.sub(r'/(?:home|Users|usr|etc|var|tmp)/[^"\'\s,)]+', '<redacted_path>', msg)
+    msg = _PATH_REDACT_WIN_RE.sub('<redacted_path>', msg)
+    msg = _PATH_REDACT_POSIX_RE.sub('<redacted_path>', msg)
     return msg
 
 
@@ -441,11 +568,14 @@ def _analyze_phase1_code(source_code: str, language: str) -> List[BugDiagnostic]
     lines = source_code.split("\n")
     filename = f"<editor>.{_lang_ext(language)}"
 
-    # Track state for context-aware detection
+    # Track state for context-aware detection (precompute whole-file guards once: O(N) instead of O(N^2))
     freed_vars: Dict[str, int] = {}       # var_name -> line where freed
     allocated_vars: Dict[str, int] = {}   # var_name -> line where allocated
     divisor_zero_vars: Dict[str, int] = {} # var_name -> line where set to 0
     taint_sources: Dict[str, int] = {}     # var_name -> line of taint source
+    has_oob_guard_in_file = any(
+        g in source_code for g in ("range(length - 1)", "range(len(", "i + 1 <", "< 10")
+    )
 
     for line_idx, line in enumerate(lines):
         line_num = line_idx + 1
@@ -540,11 +670,8 @@ def _analyze_phase1_code(source_code: str, language: str) -> List[BugDiagnostic]
                     diagnostics.append(diag)
 
         # ── CODE-MEM-002: Out-of-Bounds Buffer Write / Off-By-One ─────────
-        has_oob_pattern = any(pat in stripped for pat in ["[i+1]", "[i + 1]", "[idx+1]", "[index+1]"]) or "<= 10" in stripped
-        is_oob_guarded = any(
-            g in l for l in lines for g in ["range(length - 1)", "range(len(", "i + 1 <", "< 10"]
-        )
-        if has_oob_pattern and not is_oob_guarded:
+        has_oob_pattern = any(pat in stripped for pat in ("[i+1]", "[i + 1]", "[idx+1]", "[index+1]")) or "<= 10" in stripped
+        if has_oob_pattern and not has_oob_guard_in_file:
             s_rule = severity_from_rule("CRITICAL")
             s_ochiai = ochiai_suspiciousness(n_ef=7, n_ep=2, n_nf=3)
             p_gnn = 0.88
@@ -850,7 +977,10 @@ def _analyze_phase1_code(source_code: str, language: str) -> List[BugDiagnostic]
                 diagnostics.append(diag)
 
         # ── CODE-SEC-009: Hardcoded Secrets & Credentials ─────────────────
-        secret_match = re.search(r'([A-Za-z0-9_]*(?:api_key|secret|password|auth_token|private_key|token)[A-Za-z0-9_]*)\s*=\s*["\']([^"\']{8,})["\']', stripped, re.IGNORECASE)
+        if "=" in stripped:
+            secret_match = _SECRET_ASSIGN_RE.search(stripped)
+        else:
+            secret_match = None
         if secret_match:
             sec_var = secret_match.group(1)
             sec_val = secret_match.group(2)
@@ -926,7 +1056,7 @@ def _analyze_phase1_code(source_code: str, language: str) -> List[BugDiagnostic]
                 diagnostics.append(diag)
 
         # ── CODE-SEC-011: Weak Cryptography / Deprecated Hash ─────────────
-        weak_hash_match = re.search(r'\b(hashlib\.md5\(|hashlib\.sha1\(|Crypto\.Cipher\.DES\b)', stripped)
+        weak_hash_match = _WEAK_HASH_RE.search(stripped) if ("hashlib." in stripped or "Crypto." in stripped) else None
         if weak_hash_match:
             weak_fn = weak_hash_match.group(1)
             s_rule = severity_from_rule("CRITICAL")
@@ -991,10 +1121,10 @@ def _analyze_phase1_code(source_code: str, language: str) -> List[BugDiagnostic]
             diagnostics.append(diag)
 
         # ── CODE-ARG-006: Mutable Default Argument ────────────────────────
-        if "def " in stripped and any(m in stripped for m in ["=[]", "={}", "=["]):
-            param_match = re.search(r'(\w+)\s*=\s*\[\]', stripped)
+        if "def " in stripped and any(m in stripped for m in ("=[]", "={}", "=[")):
+            param_match = _MUTABLE_PARAM_RE.search(stripped)
             p_name = param_match.group(1) if param_match else "arg"
-            fixed_sig = re.sub(r'(\w+)\s*=\s*\[\]', r'\1=None', stripped)
+            fixed_sig = _MUTABLE_PARAM_RE.sub(r'\1=None', stripped)
 
             s_rule = severity_from_rule("WARNING")
             s_ochiai = 0.65
@@ -1940,8 +2070,16 @@ def analyze_file():
             return jsonify({"error": "No file uploaded."}), 400
 
         uploaded = request.files["file"]
-        filename = uploaded.filename or "unknown"
-        content = uploaded.read().decode("utf-8", errors="replace")
+        raw_filename = uploaded.filename or "unknown"
+        if "\x00" in raw_filename or ".." in raw_filename:
+            return jsonify({"error": "Invalid filename: path traversal or null byte rejected."}), 400
+        filename = os.path.basename(raw_filename) or "unknown"
+        raw_bytes = uploaded.read()
+        if b"\x00" in raw_bytes:
+            return jsonify({"error": "Rejected binary/polyglot payload containing null bytes."}), 400
+        if len(raw_bytes) > 1536 * 1024:
+            return jsonify({"error": "Uploaded file exceeds 1.5MB safety cap."}), 413
+        content = raw_bytes.decode("utf-8", errors="replace")
 
         if not content.strip():
             return jsonify({"error": "Uploaded file is empty."}), 400

@@ -16,6 +16,7 @@ import hashlib
 import math
 import re
 import time
+from collections import Counter
 from typing import Any, Dict, List, Optional, Tuple
 
 from bug_detection.core.schemas import (
@@ -27,26 +28,32 @@ from bug_detection.core.schemas import (
 )
 
 
+_AST_WS_RE = re.compile(r"\s+")
+_ZERO_ASSIGN_RE = re.compile(r"\b([a-zA-Z_]\w*)\s*=\s*0\b")
+_REQ_INPUT_RE = re.compile(r"([a-zA-Z_]\w*)\s*=\s*(?:input|request\.)")
+
+
 def compute_ast_fingerprint(phase: str, rule_id: str, code_snippet_or_msg: str) -> str:
     """
     Deterministic Fingerprinting (Section 6, Item 4):
     Hash normalized AST paths / syntax targets rather than raw line numbers so shifting
     code lines do not re-trigger previously dismissed warnings.
     """
-    normalized = re.sub(r"\s+", " ", code_snippet_or_msg.strip().lower())
+    normalized = _AST_WS_RE.sub(" ", code_snippet_or_msg.strip().lower())
     payload = f"{phase}:{rule_id}:{normalized}"
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
 
 def calculate_shannon_entropy(data: str) -> float:
-    """Calculate the Shannon entropy of a string to detect high-entropy secrets."""
+    """Calculate the Shannon entropy of a string in a single O(N) pass."""
     if not data:
         return 0.0
-    entropy = 0.0
     length = len(data)
-    for x in set(data):
-        p_x = float(data.count(x)) / length
-        entropy += - p_x * math.log(p_x, 2)
+    counts = Counter(data)
+    entropy = 0.0
+    for count in counts.values():
+        p_x = count / length
+        entropy -= p_x * math.log(p_x, 2)
     return entropy
 
 
@@ -73,6 +80,13 @@ class Stage1StaticScanner:
         ("TF_PUBLIC_BUCKET", r"(?i)acl\s*=\s*['\"]public-read['\"]", "Terraform AWS S3 bucket ACL grants public read access to the world."),
     ]
 
+    _COMPILED_SECRET_PATTERNS = [
+        (pid, re.compile(rgx), desc) for pid, rgx, desc in SECRET_PATTERNS
+    ]
+    _COMPILED_IAC_PATTERNS = [
+        (pid, re.compile(rgx), desc) for pid, rgx, desc in IAC_PATTERNS
+    ]
+
     @classmethod
     def scan_secrets_and_iac(cls, source_code: str, filename: str = "<editor>") -> List[BugDiagnostic]:
         """Scan source code or configuration files for secrets and IaC misconfigurations."""
@@ -82,10 +96,12 @@ class Stage1StaticScanner:
         for line_idx, line in enumerate(lines):
             line_num = line_idx + 1
             stripped = line.strip()
+            if not stripped:
+                continue
 
             # 1. Hardcoded Secret Detection
-            for pattern_id, regex, desc in cls.SECRET_PATTERNS:
-                match = re.search(regex, stripped)
+            for pattern_id, compiled_re, desc in cls._COMPILED_SECRET_PATTERNS:
+                match = compiled_re.search(stripped)
                 if match:
                     secret_val = match.group(1) if match.groups() else match.group(0)
                     entropy = calculate_shannon_entropy(secret_val)
@@ -124,8 +140,8 @@ class Stage1StaticScanner:
                     diagnostics.append(diag)
 
             # 2. IaC & Config Misconfigurations
-            for pattern_id, regex, desc in cls.IAC_PATTERNS:
-                if re.search(regex, stripped):
+            for pattern_id, compiled_re, desc in cls._COMPILED_IAC_PATTERNS:
+                if compiled_re.search(stripped):
                     fp = compute_ast_fingerprint("PHASE_1_CODE", "CODE-IAC-001", f"{pattern_id}:{desc}")
                     diag = BugDiagnostic(
                         phase="PHASE_1_CODE",
@@ -163,11 +179,12 @@ class Stage1StaticScanner:
             stripped = line.strip()
 
             # Zero Division
-            m_zero = re.search(r'\b([a-zA-Z_]\w*)\s*=\s*0\b', stripped)
-            if m_zero:
-                divisor_zero_vars.add(m_zero.group(1))
+            if "=" in stripped:
+                m_zero = _ZERO_ASSIGN_RE.search(stripped)
+                if m_zero:
+                    divisor_zero_vars.add(m_zero.group(1))
 
-            has_div_zero = "/ 0" in stripped or "/0" in stripped or any(f"/ {v}" in stripped for v in divisor_zero_vars)
+            has_div_zero = "/ 0" in stripped or "/0" in stripped or (divisor_zero_vars and "/" in stripped and any(f"/ {v}" in stripped for v in divisor_zero_vars))
             is_guarded_div = any(g in stripped for g in ["!= 0", "if divisor", "divisor !=", "assert "])
 
             if has_div_zero and not is_guarded_div:
@@ -190,7 +207,7 @@ class Stage1StaticScanner:
 
             # Taint / SQL Injection
             if "input(" in stripped or "request." in stripped:
-                m_var = re.search(r'([a-zA-Z_]\w*)\s*=\s*(?:input|request\.)', stripped)
+                m_var = _REQ_INPUT_RE.search(stripped)
                 if m_var:
                     taint_sources.add(m_var.group(1))
 

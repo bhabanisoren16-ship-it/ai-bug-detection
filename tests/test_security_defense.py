@@ -22,13 +22,14 @@ if PROJECT_ROOT not in sys.path:
 from bug_detection.core.rules_catalog import ALL_RULES, get_rule
 from bug_detection.core.agans_rules import get_agans_mapping_for_rule
 from bug_detection.core.pragmatic_programmer import PragmaticAnalyzer
-from web.app import app, _analyze_phase1_code, _analyze_phase2_circuit
+from web.app import app, _analyze_phase1_code, _analyze_phase2_circuit, google_rate_limiter
 
 
 class TestSecurityAndDefenseCapabilities(unittest.TestCase):
     """Test suite for security checks and defensive hardening."""
 
     def setUp(self):
+        google_rate_limiter.reset()
         self.client = app.test_client()
 
     def test_security_rules_catalog_registration(self):
@@ -356,6 +357,50 @@ class TestSecurityAndDefenseCapabilities(unittest.TestCase):
             res = self.client.get(a, headers={"User-Agent": "NormalBrowser/1.0"})
             self.assertEqual(res.status_code, 403, f"Attack query '{a}' was not blocked")
             self.assertEqual(res.json.get("shield_status"), "EXPLOIT_PAYLOAD_BLOCKED")
+
+    def test_waf_double_encoded_and_ssti_cloud_metadata_blocked(self):
+        """Verify WAF blocks double-encoded evasion, SSTI, command injection, and cloud metadata SSRF."""
+        evasion_vectors = [
+            "/%252e%252e/.env",
+            "/?q=%253cscript%253ealert(1)%253c/script%253e",
+            "/?tpl=%7B%7B7*7%7D%7D",
+            "/?url=http://169.254.169.254/latest/meta-data/",
+            "/?cmd=%7Cwhoami",
+        ]
+        for vec in evasion_vectors:
+            res = self.client.get(vec, headers={"User-Agent": "NormalBrowser/1.0"})
+            self.assertEqual(res.status_code, 403, f"Evasion vector '{vec}' was not blocked")
+            self.assertEqual(res.json.get("shield_status"), "EXPLOIT_PAYLOAD_BLOCKED")
+
+    def test_dangerous_http_methods_blocked(self):
+        """Verify TRACE/CONNECT methods are blocked with HTTP 405 Method Not Allowed."""
+        for method in ("TRACE", "CONNECT"):
+            res = self.client.open("/", method=method, headers={"User-Agent": "NormalBrowser/1.0"})
+            self.assertEqual(res.status_code, 405, f"Method {method} was not blocked")
+            self.assertEqual(res.json.get("shield_status"), "METHOD_BLOCKED")
+
+    def test_strict_cors_and_csp_hardening(self):
+        """Verify CORS rejects untrusted origins and CSP enforces form-action 'self' & strict img-src."""
+        res = self.client.get("/api/rules", headers={
+            "Origin": "https://evil-attacker.example.com",
+            "User-Agent": "NormalBrowser/1.0",
+        })
+        self.assertEqual(res.status_code, 200)
+        self.assertIsNone(res.headers.get("Access-Control-Allow-Origin"))
+        csp = res.headers.get("Content-Security-Policy", "")
+        self.assertIn("form-action 'self'", csp)
+        self.assertIn("img-src 'self' data:;", csp)
+
+    def test_rate_limiter_bounded_and_quarantine(self):
+        """Verify GoogleDefenseRateLimiter bounds IP tracking and quarantines repeat offenders."""
+        from web.app import GoogleDefenseRateLimiter
+        limiter = GoogleDefenseRateLimiter(limit=5, window_seconds=60.0, max_tracked_ips=10)
+        for i in range(15):
+            limiter.is_allowed(f"10.0.0.{i}")
+        self.assertLessEqual(len(limiter.requests), 10)
+        for _ in range(12):
+            limiter.record_violation("198.51.100.77")
+        self.assertTrue(limiter.is_quarantined("198.51.100.77"))
 
 
 if __name__ == "__main__":
