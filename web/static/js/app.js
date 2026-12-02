@@ -110,9 +110,16 @@ document.addEventListener("DOMContentLoaded", () => {
     loadCatalogRules();
     loadAgansRules();
 
-    // Default sample load: Python defect sample
-    loadSampleCode("python");
-    loadSampleNetlist();
+    // Start with blank editors every time the site opens; samples load only when clicked
+    const codeEd = document.getElementById("code-editor");
+    const codeGut = document.getElementById("code-gutter");
+    const netEd = document.getElementById("netlist-editor");
+    const netGut = document.getElementById("netlist-gutter");
+    if (codeEd) codeEd.value = "";
+    if (codeGut) codeGut.textContent = "1\n";
+    if (netEd) netEd.value = "";
+    if (netGut) netGut.textContent = "1\n";
+    document.querySelectorAll(".sample-pill").forEach((pill) => pill.classList.remove("active-sample"));
 });
 
 // ── Smooth Modal Close Helper ───────────────────────────────────────────────
@@ -750,6 +757,11 @@ async function runCodeAnalysis() {
 
     if (!editor || !btn) return;
     const sourceCode = editor.value;
+    if (!sourceCode.trim()) {
+        showToast("Source Code Editor is blank — paste code or click a sample button above.", "info");
+        editor.focus();
+        return;
+    }
 
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner"></span> Detecting Bugs...';
@@ -1062,12 +1074,17 @@ async function runCircuitAnalysis() {
     const resultsContainer = document.getElementById("circuit-results");
 
     if (!editor || !btn) return;
+    if (!editor.value.trim()) {
+        showToast("Netlist Console is blank — paste netlist JSON or click a sample button above.", "info");
+        editor.focus();
+        return;
+    }
 
     let netlist;
     try {
         netlist = JSON.parse(editor.value);
     } catch (e) {
-        alert("Invalid JSON format in Netlist Editor: " + e.message);
+        showToast("Invalid JSON format in Netlist Editor: " + e.message, "error");
         return;
     }
 
