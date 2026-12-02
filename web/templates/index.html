@@ -14,7 +14,7 @@
     <meta name="claudebot" content="noindex, nofollow">
     <meta name="google" content="notranslate, nopagereadaloud">
     <title>AI Bug Detection &amp; Highlighting System</title>
-    <link rel="stylesheet" href="/static/css/style.css?v=32.0">
+    <link rel="stylesheet" href="/static/css/style.css?v=33.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -34,31 +34,78 @@
             <button id="btn-header-hybrid-arch" class="btn btn-secondary btn-sm" title="View 3-Tier Architecture Blueprint &amp; False-Positive Triage Loop" style="display: none;">
                 <span>🏗️</span> 3-Tier Architecture
             </button>
-            <button id="btn-header-cfg" class="btn btn-secondary btn-sm" title="Interactive Control-Flow &amp; Data-Flow Taint Graph">
-                <span>🕸️</span> CFG &amp; Taint Graph
-            </button>
-            <button id="btn-header-preflight" class="btn btn-secondary btn-sm" title="Pre-Flight Baseline Sanity &amp; Fast-Fail Tracer Bullet">
-                <span>🚀</span> Tracer Bullet
-            </button>
-            <button id="btn-header-rules" class="btn btn-secondary btn-sm" title="View Detection Rules &amp; Agans Book Maxims">
-                <span>📖</span> Rules Catalog
-            </button>
-            <div class="dropdown-wrapper">
-                <button id="btn-export-menu" class="btn btn-secondary btn-sm" title="Export Telemetry &amp; Executive Reports">
-                    <span>📥</span> Export ▾
+            <div class="dropdown-wrapper" id="workspace-tools-wrapper">
+                <button id="btn-workspace-tools" class="btn btn-secondary btn-sm tools-hub-btn" type="button" aria-haspopup="true" aria-expanded="false" title="All Analysis Tools, Rules, Exports &amp; Shortcuts in One Place">
+                    <span>🧰</span> Tools &amp; Reports <span class="tools-caret">▾</span>
                 </button>
-                <div id="export-dropdown-menu" class="dropdown-menu" style="display: none;">
-                    <a href="javascript:void(0)" id="export-item-sarif" class="dropdown-item"><span>📋</span> Standard SARIF v2.1.0 (.sarif)</a>
-                    <a href="javascript:void(0)" id="export-item-md" class="dropdown-item"><span>📄</span> Markdown Audit Report (.md)</a>
-                    <a href="javascript:void(0)" id="export-item-diff" class="dropdown-item"><span>🛠️</span> Copy Unified Fix Diffs</a>
+                <div id="workspace-tools-menu" class="dropdown-menu tools-hub-menu" style="display: none;">
+                    <div class="dropdown-section-label">1 · Diagnostics &amp; Analysis</div>
+                    <button type="button" id="btn-header-preflight" class="dropdown-item dropdown-action" title="Pre-Flight Baseline Sanity &amp; Fast-Fail Tracer Bullet">
+                        <span class="menu-item-icon">🚀</span>
+                        <span class="menu-item-text">
+                            <span class="menu-item-title">Tracer Bullet</span>
+                            <span class="menu-item-desc">Pre-flight sanity &amp; fast-fail check</span>
+                        </span>
+                    </button>
+                    <button type="button" id="btn-header-cfg" class="dropdown-item dropdown-action" title="Interactive Control-Flow &amp; Data-Flow Taint Graph">
+                        <span class="menu-item-icon">🕸️</span>
+                        <span class="menu-item-text">
+                            <span class="menu-item-title">CFG &amp; Taint Graph</span>
+                            <span class="menu-item-desc">Interactive control &amp; taint flow</span>
+                        </span>
+                    </button>
+                    <button type="button" id="btn-header-efficiency" class="dropdown-item dropdown-action" title="Engine Performance, Latency &amp; Stress Benchmarks (Ctrl+Shift+B)">
+                        <span class="menu-item-icon">⚡</span>
+                        <span class="menu-item-text">
+                            <span class="menu-item-title">Performance Benchmark</span>
+                            <span class="menu-item-desc">Latency, throughput &amp; stress SLA</span>
+                        </span>
+                        <span class="menu-kbd">Ctrl+⇧+B</span>
+                    </button>
+
+                    <div class="dropdown-divider"></div>
+                    <div class="dropdown-section-label">2 · Reference &amp; Export</div>
+                    <button type="button" id="btn-header-rules" class="dropdown-item dropdown-action" title="View Detection Rules &amp; Agans Book Maxims">
+                        <span class="menu-item-icon">📖</span>
+                        <span class="menu-item-text">
+                            <span class="menu-item-title">Rules Catalog</span>
+                            <span class="menu-item-desc">Detection rules &amp; Agans 9 maxims</span>
+                        </span>
+                    </button>
+                    <a href="javascript:void(0)" id="export-item-sarif" class="dropdown-item">
+                        <span class="menu-item-icon">📋</span>
+                        <span class="menu-item-text">
+                            <span class="menu-item-title">Export SARIF v2.1.0</span>
+                            <span class="menu-item-desc">Standard static analysis (.sarif)</span>
+                        </span>
+                    </a>
+                    <a href="javascript:void(0)" id="export-item-md" class="dropdown-item">
+                        <span class="menu-item-icon">📄</span>
+                        <span class="menu-item-text">
+                            <span class="menu-item-title">Export Markdown Report</span>
+                            <span class="menu-item-desc">Executive audit summary (.md)</span>
+                        </span>
+                    </a>
+                    <a href="javascript:void(0)" id="export-item-diff" class="dropdown-item">
+                        <span class="menu-item-icon">🛠️</span>
+                        <span class="menu-item-text">
+                            <span class="menu-item-title">Copy Unified Fix Diffs</span>
+                            <span class="menu-item-desc">Copy remediation patches to clipboard</span>
+                        </span>
+                    </a>
+
+                    <div class="dropdown-divider"></div>
+                    <div class="dropdown-section-label">3 · Utilities</div>
+                    <button type="button" id="btn-header-shortcuts" class="dropdown-item dropdown-action" title="Keyboard Shortcuts (Ctrl+/)">
+                        <span class="menu-item-icon">⌨️</span>
+                        <span class="menu-item-text">
+                            <span class="menu-item-title">Hotkeys &amp; Shortcuts</span>
+                            <span class="menu-item-desc">Quick navigation &amp; commands</span>
+                        </span>
+                        <span class="menu-kbd">Ctrl+/</span>
+                    </button>
                 </div>
             </div>
-            <button id="btn-header-efficiency" class="btn btn-secondary btn-sm" title="Engine Performance, Latency &amp; Stress Benchmarks (Ctrl+Shift+B)">
-                <span>⚡</span> Performance Benchmark
-            </button>
-            <button id="btn-header-shortcuts" class="btn btn-secondary btn-sm" title="Keyboard Shortcuts (Ctrl+/)">
-                <span>⌨️</span> Hotkeys
-            </button>
             <div id="quality-gate-pill" class="pill-badge" style="display: none !important;" title="CI/CD Quality Gate: Zero Critical Exploitable Defects Policy">
                 <span>🟢</span> PR Merge Ready
             </div>
@@ -834,6 +881,6 @@
     <!-- Floating Toast Notifications -->
     <div id="toast-container" class="toast-container"></div>
 
-    <script src="/static/js/app.js?v=32.0"></script>
+    <script src="/static/js/app.js?v=33.0"></script>
 </body>
 </html>

@@ -208,25 +208,37 @@ body {
   gap: 12px;
 }
 
-#btn-header-rules {
-  background: #f0fdf4;
-  color: #15803d;
-  border: 1.5px solid #86efac;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 1px 3px rgba(22, 163, 74, 0.08);
-  transition: var(--transition);
+/* Unified Tools Hub trigger button */
+.tools-hub-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
+  font-weight: 700;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1.5px solid var(--border-color);
+  background: #ffffff;
+  color: var(--text-main);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  transition: var(--transition);
 }
 
-#btn-header-rules:hover {
-  background: #dcfce7;
-  border-color: #16a34a;
-  color: #14532d;
-  box-shadow: 0 2px 6px rgba(22, 163, 74, 0.18);
-  transform: translateY(-1px);
+.tools-hub-btn:hover,
+.tools-hub-btn.open {
+  border-color: var(--color-cobalt);
+  background: #f8fafc;
+  color: var(--color-cobalt);
+  box-shadow: 0 3px 10px rgba(21, 88, 201, 0.12);
+}
+
+.tools-caret {
+  display: inline-block;
+  font-size: 11px;
+  transition: transform 0.18s ease;
+}
+
+.tools-hub-btn.open .tools-caret {
+  transform: rotate(180deg);
 }
 
 /* ── Badges ──────────────────────────────────────────────────────────────── */
@@ -1392,11 +1404,17 @@ body.theme-cyberpunk .agans-section-text {
     justify-content: flex-start;
   }
 
-  #btn-header-rules,
-  #btn-export-sarif {
+  #btn-workspace-tools {
     padding: 6px 10px;
     font-size: 11px;
     min-height: 32px;
+  }
+
+  .tools-hub-menu {
+    right: 0;
+    left: auto;
+    min-width: 280px;
+    max-width: calc(100vw - 24px);
   }
 
   .pill-badge {
@@ -1819,8 +1837,7 @@ body.theme-cyberpunk .agans-section-text {
     gap: 4px;
   }
 
-  #btn-header-rules,
-  #btn-export-sarif {
+  #btn-workspace-tools {
     flex: 1 1 auto;
     text-align: center;
     justify-content: center;
@@ -2413,7 +2430,7 @@ body.theme-cyberpunk .circuit-svg-canvas {
    ADVANCED FEATURES & ERGONOMIC UPGRADES
    ══════════════════════════════════════════════════════════════════════════════ */
 
-/* ── Export Dropdown ── */
+/* ── Unified Workspace Tools Hub Dropdown ── */
 .dropdown-wrapper {
   position: relative;
   display: inline-block;
@@ -2421,36 +2438,116 @@ body.theme-cyberpunk .circuit-svg-canvas {
 
 .dropdown-menu {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 8px);
   right: 0;
-  min-width: 260px;
-  background: var(--bg-card);
+  min-width: 310px;
+  background: #ffffff;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
-  padding: 6px;
+  border-radius: 12px;
+  box-shadow: 0 16px 38px -8px rgba(15, 23, 42, 0.2), 0 6px 14px -6px rgba(15, 23, 42, 0.1);
+  padding: 8px;
   z-index: 1000;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  animation: toolsMenuIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  transform-origin: top right;
+}
+
+@keyframes toolsMenuIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.dropdown-section-label {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-dim);
+  padding: 6px 10px 4px;
+  user-select: none;
+}
+
+.dropdown-divider {
+  height: 1px;
+  background: var(--border-color);
+  margin: 6px 4px;
 }
 
 .dropdown-item {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 12px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 500;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--text-main);
   text-decoration: none;
-  transition: all 0.15s ease;
+  background: transparent;
+  border: none;
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
 }
 
 .dropdown-item:hover {
-  background: var(--bg-gutter);
+  background: #f1f5f9;
   color: var(--color-cobalt);
+}
+
+.menu-item-icon {
+  font-size: 16px;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+}
+
+.dropdown-item:hover .menu-item-icon {
+  border-color: rgba(21, 88, 201, 0.25);
+  background: #eff6ff;
+}
+
+.menu-item-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.menu-item-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: inherit;
+}
+
+.menu-item-desc {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-dim);
+  margin-top: 1px;
+}
+
+.menu-kbd {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #475569;
+  flex-shrink: 0;
 }
 
 /* ── Drag & Drop Overlay ── */
@@ -2841,15 +2938,57 @@ kbd {
 }
 
 /* ── Cyberpunk theme overrides for new components ── */
+body.theme-cyberpunk .tools-hub-btn {
+  background: #0d1630;
+  border-color: rgba(0, 240, 255, 0.35);
+  color: #e2e8f0;
+}
+
+body.theme-cyberpunk .tools-hub-btn:hover,
+body.theme-cyberpunk .tools-hub-btn.open {
+  background: rgba(0, 240, 255, 0.14);
+  border-color: #00f0ff;
+  color: #00f0ff;
+  box-shadow: 0 0 14px rgba(0, 240, 255, 0.25);
+}
+
 body.theme-cyberpunk .dropdown-menu {
-  background: #091326;
-  border-color: rgba(0, 240, 255, 0.3);
-  box-shadow: 0 0 15px rgba(0, 240, 255, 0.2);
+  background: #080d1e !important;
+  border-color: rgba(0, 240, 255, 0.35);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65), 0 0 18px rgba(0, 240, 255, 0.2);
+}
+
+body.theme-cyberpunk .dropdown-section-label {
+  color: #94a3b8;
+}
+
+body.theme-cyberpunk .dropdown-divider {
+  background: rgba(0, 240, 255, 0.18);
+}
+
+body.theme-cyberpunk .dropdown-item {
+  color: #f1f5f9;
 }
 
 body.theme-cyberpunk .dropdown-item:hover {
   background: rgba(0, 240, 255, 0.12);
   color: #00f0ff;
+}
+
+body.theme-cyberpunk .menu-item-icon {
+  background: #0f172a;
+  border-color: rgba(0, 240, 255, 0.25);
+}
+
+body.theme-cyberpunk .dropdown-item:hover .menu-item-icon {
+  background: rgba(0, 240, 255, 0.16);
+  border-color: #00f0ff;
+}
+
+body.theme-cyberpunk .menu-kbd {
+  background: #0f172a;
+  border-color: rgba(0, 240, 255, 0.3);
+  color: #67e8f9;
 }
 
 body.theme-cyberpunk .cfg-canvas-container {

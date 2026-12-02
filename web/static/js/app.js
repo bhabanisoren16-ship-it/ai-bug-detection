@@ -1958,29 +1958,57 @@ function showToast(message, type = "info", duration = 3200) {
 }
 window.showToast = showToast;
 
-// ── 2. Export Dropdown Menu ──────────────────────────────────────────────────
+// ── 2. Unified Workspace Tools & Export Dropdown Menu ────────────────────────
 function initExportDropdown() {
-    const btn = document.getElementById("btn-export-menu");
-    const menu = document.getElementById("export-dropdown-menu");
+    const btn = document.getElementById("btn-workspace-tools") || document.getElementById("btn-export-menu");
+    const menu = document.getElementById("workspace-tools-menu") || document.getElementById("export-dropdown-menu");
     if (!btn || !menu) return;
+
+    function openMenu() {
+        menu.style.display = "flex";
+        btn.classList.add("open");
+        btn.setAttribute("aria-expanded", "true");
+    }
+
+    function closeMenu() {
+        menu.style.display = "none";
+        btn.classList.remove("open");
+        btn.setAttribute("aria-expanded", "false");
+    }
 
     btn.addEventListener("click", (e) => {
         e.stopPropagation();
-        const isOpen = menu.style.display === "flex";
-        menu.style.display = isOpen ? "none" : "flex";
+        if (menu.style.display === "flex") {
+            closeMenu();
+        } else {
+            openMenu();
+        }
     });
 
     document.addEventListener("click", (e) => {
-        if (!menu.contains(e.target) && e.target !== btn) {
-            menu.style.display = "none";
+        if (!menu.contains(e.target) && !btn.contains(e.target)) {
+            closeMenu();
         }
+    });
+
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && menu.style.display === "flex") {
+            closeMenu();
+        }
+    });
+
+    // Auto-close menu when any tool action item is clicked
+    menu.querySelectorAll(".dropdown-action").forEach((item) => {
+        item.addEventListener("click", () => {
+            closeMenu();
+        });
     });
 
     const sarifItem = document.getElementById("export-item-sarif");
     if (sarifItem) {
         sarifItem.addEventListener("click", (e) => {
             e.preventDefault();
-            menu.style.display = "none";
+            closeMenu();
             exportSarif();
             showToast("Exporting SARIF v2.1.0 document...", "info");
         });
@@ -1990,7 +2018,7 @@ function initExportDropdown() {
     if (mdItem) {
         mdItem.addEventListener("click", (e) => {
             e.preventDefault();
-            menu.style.display = "none";
+            closeMenu();
             exportMarkdownReport();
         });
     }
@@ -1999,7 +2027,7 @@ function initExportDropdown() {
     if (diffItem) {
         diffItem.addEventListener("click", (e) => {
             e.preventDefault();
-            menu.style.display = "none";
+            closeMenu();
             copyFixDiffs();
         });
     }
