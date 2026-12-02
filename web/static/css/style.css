@@ -509,6 +509,7 @@ body.theme-cyberpunk .badge-security {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 24px;
+  align-items: stretch;
 }
 
 /* ── Panel Cards ─────────────────────────────────────────────────────────── */
@@ -521,6 +522,10 @@ body.theme-cyberpunk .badge-security {
   flex-direction: column;
   transition: var(--transition);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+}
+
+.split-view > .panel-card {
+  height: clamp(580px, calc(100vh - 175px), 780px);
 }
 
 .panel-card:hover,
@@ -575,8 +580,9 @@ body.theme-cyberpunk .badge-security {
 /* ── Code & Netlist Editor Console ───────────────────────────────────────── */
 .editor-wrapper {
   display: flex;
-  flex: 1;
-  min-height: 460px;
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
   background: #ffffff;
   font-family: "Cascadia Code", Consolas, "SF Mono", Monaco, "Liberation Mono", "Courier New", monospace;
   border-bottom: 1px solid var(--border-color);
@@ -588,6 +594,7 @@ body.theme-cyberpunk .badge-security {
 .line-numbers {
   width: 48px;
   min-width: 48px;
+  height: 100%;
   background: #f8fafc;
   color: #64748b;
   font-family: "Cascadia Code", Consolas, "SF Mono", Monaco, "Liberation Mono", "Courier New", monospace !important;
@@ -611,7 +618,7 @@ body.theme-cyberpunk .badge-security {
   flex: 1;
   width: 100%;
   height: 100%;
-  min-height: 460px;
+  min-height: 0;
   margin: 0;
   background: #ffffff;
   color: #0f172a;
@@ -782,19 +789,20 @@ body.theme-cyberpunk .btn-secondary.active-sample {
 
 /* ── Results Container ───────────────────────────────────────────────────── */
 .results-scroll {
-  flex: 1;
+  flex: 1 1 0;
+  min-height: 0;
   overflow-y: auto;
-  max-height: 520px;
   padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  background: #ffffff;
+  background: var(--bg-card);
 }
 
 /* ── Diagnostic Cards ────────────────────────────────────────────────────── */
 .diag-card {
-  background: #ffffff;
+  flex-shrink: 0;
+  background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: 10px;
   padding: 16px;
@@ -1535,7 +1543,11 @@ body.theme-cyberpunk .agans-section-text {
     gap: 14px;
   }
 
-  .panel-card {
+  .panel-card,
+  .split-view > .panel-card {
+    height: auto;
+    min-height: 0;
+    max-height: none;
     border-radius: 8px;
   }
 
@@ -1607,6 +1619,8 @@ body.theme-cyberpunk .agans-section-text {
 
   /* ── Editor Container (Mobile Only) ── */
   .editor-wrapper {
+    flex: none;
+    height: 320px;
     min-height: 280px;
     max-height: 420px;
   }
@@ -1684,7 +1698,8 @@ body.theme-cyberpunk .agans-section-text {
 
   /* ── Results Container & Diagnostics (Mobile Only) ── */
   .results-scroll {
-    max-height: 460px;
+    flex: none;
+    max-height: 520px;
     padding: 12px 10px;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
