@@ -650,18 +650,8 @@ const SAMPLE_NETLIST_SPICE = {
 
 const SAMPLE_NETLIST = SAMPLE_NETLIST_ALU;
 
-function resetCodeToBlank(shouldFocus = true) {
-    const editor = document.getElementById("code-editor");
-    const gutter = document.getElementById("code-gutter");
-    const badge = document.getElementById("code-file-badge");
+function resetCodeResultsPanel() {
     const results = document.getElementById("code-results");
-    if (editor) editor.value = "";
-    if (gutter) gutter.textContent = "1\n";
-    if (badge) {
-        badge.style.display = "none";
-        badge.textContent = "";
-    }
-
     const total = document.getElementById("stat-code-total");
     const crit = document.getElementById("stat-code-crit");
     const warn = document.getElementById("stat-code-warn");
@@ -684,28 +674,10 @@ function resetCodeToBlank(shouldFocus = true) {
     }
 
     window.currentPhase1Data = null;
-    window.currentSourceCode = "";
-
-    ["btn-sample-blank", "btn-sample-py", "btn-sample-c", "btn-sample-sqli", "btn-sample-race", "btn-sample-secrets"].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.classList.toggle("active-sample", id === "btn-sample-blank");
-    });
-
-    if (shouldFocus && editor) editor.focus();
 }
 
-function resetNetlistToBlank(shouldFocus = true) {
-    const editor = document.getElementById("netlist-editor");
-    const gutter = document.getElementById("netlist-gutter");
-    const badge = document.getElementById("netlist-file-badge");
+function resetCircuitResultsPanel() {
     const results = document.getElementById("circuit-results");
-    if (editor) editor.value = "";
-    if (gutter) gutter.textContent = "1\n";
-    if (badge) {
-        badge.style.display = "none";
-        badge.textContent = "";
-    }
-
     const total = document.getElementById("stat-circ-total");
     const crit = document.getElementById("stat-circ-crit");
     const violet = document.getElementById("stat-circ-violet");
@@ -728,6 +700,42 @@ function resetNetlistToBlank(shouldFocus = true) {
     }
 
     window.currentCircuitData = null;
+}
+
+function resetCodeToBlank(shouldFocus = true) {
+    const editor = document.getElementById("code-editor");
+    const gutter = document.getElementById("code-gutter");
+    const badge = document.getElementById("code-file-badge");
+    if (editor) editor.value = "";
+    if (gutter) gutter.textContent = "1\n";
+    if (badge) {
+        badge.style.display = "none";
+        badge.textContent = "";
+    }
+
+    resetCodeResultsPanel();
+    window.currentSourceCode = "";
+
+    ["btn-sample-blank", "btn-sample-py", "btn-sample-c", "btn-sample-sqli", "btn-sample-race", "btn-sample-secrets"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle("active-sample", id === "btn-sample-blank");
+    });
+
+    if (shouldFocus && editor) editor.focus();
+}
+
+function resetNetlistToBlank(shouldFocus = true) {
+    const editor = document.getElementById("netlist-editor");
+    const gutter = document.getElementById("netlist-gutter");
+    const badge = document.getElementById("netlist-file-badge");
+    if (editor) editor.value = "";
+    if (gutter) gutter.textContent = "1\n";
+    if (badge) {
+        badge.style.display = "none";
+        badge.textContent = "";
+    }
+
+    resetCircuitResultsPanel();
 
     ["btn-sample-netlist-blank", "btn-sample-alu", "btn-sample-loop", "btn-sample-spice"].forEach((id) => {
         const el = document.getElementById(id);
@@ -764,7 +772,7 @@ function loadSampleCode(type) {
     if (btnRace) btnRace.classList.toggle("active-sample", type === "concurrency");
     if (btnSec) btnSec.classList.toggle("active-sample", type === "secrets_iac");
 
-    runCodeAnalysis();
+    resetCodeResultsPanel();
 }
 
 function loadSampleNetlist(netlistObj, sampleKey = "alu") {
@@ -790,8 +798,7 @@ function loadSampleNetlist(netlistObj, sampleKey = "alu") {
     if (btnLoop) btnLoop.classList.toggle("active-sample", sampleKey === "loop");
     if (btnSpice) btnSpice.classList.toggle("active-sample", sampleKey === "spice");
 
-    // Automatically trigger circuit analysis for instant live feedback!
-    runCircuitAnalysis();
+    resetCircuitResultsPanel();
 }
 
 function initSampleButtons() {
@@ -2273,8 +2280,8 @@ function initFileUploads() {
                 codeBadge.textContent = `📄 ${file.name} (${kb} KB · ${ext})`;
                 codeBadge.style.display = "inline-flex";
             }
-            showToast(`Loaded ${file.name} (${text.split("\n").length} lines)`, "success");
-            runCodeAnalysis();
+            showToast(`Loaded ${file.name} (${text.split("\n").length} lines) — Click Run Bug Detection`, "success");
+            resetCodeResultsPanel();
         };
         reader.readAsText(file);
     }
@@ -2339,8 +2346,8 @@ function initFileUploads() {
                 netlistBadge.textContent = `📐 ${file.name} (${kb} KB)`;
                 netlistBadge.style.display = "inline-flex";
             }
-            showToast(`Loaded Netlist ${file.name}`, "success");
-            runCircuitAnalysis();
+            showToast(`Loaded Netlist ${file.name} — Click Verify Circuit Netlist`, "success");
+            resetCircuitResultsPanel();
         };
         reader.readAsText(file);
     }
