@@ -25,8 +25,7 @@ Reference: Section 2 (Stage 1.4) and Section 4 of the Blueprint.
 from __future__ import annotations
 
 import ast
-from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import List, Optional
 
 from bug_detection.core.schemas import (
     AutoRemediation,

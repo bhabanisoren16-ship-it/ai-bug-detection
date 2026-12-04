@@ -12,8 +12,6 @@ Reference: Section 6.1 of the AI & Software Bug Detection Blueprint.
 from __future__ import annotations
 
 import ast
-import json
-import textwrap
 from typing import Any, Dict, List, Optional
 
 from bug_detection.core.schemas import (
@@ -23,7 +21,6 @@ from bug_detection.core.schemas import (
     CircuitProbe,
     CodeSpan,
     HighlightStyle,
-    SEVERITY_PALETTE,
     VerificationReport,
 )
 from bug_detection.core.scoring import (
@@ -31,13 +28,11 @@ from bug_detection.core.scoring import (
     classify_timing_slack,
     hold_slack,
     hybrid_priority_score,
-    ochiai_suspiciousness,
     setup_slack,
     severity_from_rule,
 )
-from bug_detection.core.rules_catalog import ALL_RULES, get_rule
+from bug_detection.core.rules_catalog import get_rule
 from bug_detection.core.agans_rules import (
-    AGANS_NINE_RULES,
     AgansPreFlightChecker,
     AgansClosedLoopVerifier,
     get_agans_mapping_for_rule,

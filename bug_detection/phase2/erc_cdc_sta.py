@@ -30,7 +30,7 @@ Reference: Section 3.2, 4 & 5.2 of the AI & Software Bug Detection Blueprint.
 from __future__ import annotations
 
 from collections import defaultdict
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Set, Tuple
 
 from ..core.schemas import (
     BugDiagnostic,
@@ -38,7 +38,6 @@ from ..core.schemas import (
     CircuitProbe,
     CodeSpan,
     HighlightStyle,
-    SEVERITY_PALETTE,
 )
 from ..core.scoring import (
     TimingParams,

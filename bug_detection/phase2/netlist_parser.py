@@ -20,9 +20,8 @@ Reference: Section 3.2 of the AI & Software Bug Detection Blueprint.
 
 from __future__ import annotations
 
-import copy
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Set
 
 
 # ─── Gate type constants ──────────────────────────────────────────────────────

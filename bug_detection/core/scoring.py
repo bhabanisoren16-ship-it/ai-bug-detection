@@ -14,7 +14,6 @@ physical timing/electrical margins in circuits (Phase 2).
 
 import math
 from dataclasses import dataclass
-from typing import Optional
 
 
 # ─── 1. Ochiai Spectrum-Based Fault Localization (Phase 1) ────────────────────

@@ -15,9 +15,8 @@ Reference: Section 2, Stage 1.1 of the AI & Software Bug Detection Blueprint.
 from __future__ import annotations
 
 import ast
-import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from bug_detection.core.schemas import (
     AutoRemediation,

@@ -16,9 +16,8 @@ Reference: Section 3 (Stage 2.4) and Section 4 (Row 5) of the Blueprint.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import List, Optional, Set, Tuple
 
 from bug_detection.core.rules_catalog import CIRC_PWR_005
 from bug_detection.core.schemas import (
@@ -31,10 +30,9 @@ from bug_detection.core.schemas import (
 )
 from bug_detection.core.scoring import (
     hybrid_priority_score,
-    ir_drop,
     ir_drop_violation,
 )
-from bug_detection.phase2.netlist_parser import CircuitGraph, GateVertex, NetEdge
+from bug_detection.phase2.netlist_parser import CircuitGraph
 
 
 @dataclass

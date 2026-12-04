@@ -30,7 +30,6 @@ from flask import (
     jsonify,
     render_template,
     request,
-    send_from_directory,
 )
 from flask_cors import CORS
 from werkzeug.exceptions import HTTPException
@@ -45,20 +44,16 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from bug_detection.core.rules_catalog import ALL_RULES, DetectionRule
+from bug_detection.core.rules_catalog import ALL_RULES
 from bug_detection.core.agans_rules import (
     AGANS_NINE_RULES,
     AgansPreFlightChecker,
     AgansClosedLoopVerifier,
-    get_agans_mapping_for_rule,
 )
 from bug_detection.core.pragmatic_programmer import (
     PragmaticPillar,
     PragmaticAnalyzer,
     get_all_pragmatic_tips,
-    BrokenWindowsReport,
-    ContractViolation,
-    TracerBulletResult,
 )
 from bug_detection.core.schemas import (
     AutoRemediation,
@@ -81,10 +76,7 @@ from bug_detection.core.scoring import (
 from bug_detection.phase1.cfg_dfg_analyzer import build_code_graph_ir
 from bug_detection.core.hybrid_engine import (
     HybridBugDetectionEngine,
-    Stage1StaticScanner,
-    Stage2AITriageEngine,
     Stage3DynamicVerifier,
-    compute_ast_fingerprint,
 )
 
 # ── Flask Application ─────────────────────────────────────────────────────────

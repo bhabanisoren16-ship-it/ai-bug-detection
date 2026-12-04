@@ -28,15 +28,8 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass, field
 from enum import Enum, auto
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
-from bug_detection.core.rules_catalog import (
-    CODE_CON_005,
-    CODE_MEM_001,
-    CODE_MEM_002,
-    CODE_NUM_003,
-    CODE_SEC_004,
-)
 from bug_detection.core.schemas import (
     AutoRemediation,
     BugDiagnostic,
@@ -45,7 +38,7 @@ from bug_detection.core.schemas import (
     HighlightStyle,
     SEVERITY_PALETTE,
 )
-from bug_detection.core.scoring import hybrid_priority_score, severity_from_rule
+from bug_detection.core.scoring import hybrid_priority_score
 
 
 class ResourceState(Enum):

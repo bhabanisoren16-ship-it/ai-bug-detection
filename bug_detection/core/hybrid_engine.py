@@ -11,20 +11,18 @@ Implements the end-to-end architecture and false-positive filtering loop from:
 
 from __future__ import annotations
 
-import ast
 import hashlib
 import math
 import re
 import time
 from collections import Counter
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from bug_detection.core.schemas import (
     AutoRemediation,
     BugDiagnostic,
     CausalStep,
     CodeSpan,
-    HighlightStyle,
 )
 
 

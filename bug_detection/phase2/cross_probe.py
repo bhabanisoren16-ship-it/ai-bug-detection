@@ -23,9 +23,8 @@ Reference: Section 3 (Stage 2.5) and Figures 1-2 of the Blueprint.
 
 from __future__ import annotations
 
-import html
-from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from dataclasses import dataclass
+from typing import Dict, List, Optional
 
 from bug_detection.core.schemas import BugDiagnostic, SEVERITY_PALETTE
 

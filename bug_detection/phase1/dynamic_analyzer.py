@@ -17,9 +17,8 @@ Reference: Section 2 (Stage 1.3) and Section 4 (Row 1) of the Blueprint.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Set
 
 from bug_detection.core.schemas import (
     AutoRemediation,

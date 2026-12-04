@@ -98,7 +98,6 @@ document.addEventListener("DOMContentLoaded", () => {
     initCatalogToggle();
     initAgansToggle();
     initRulesModal();
-    initHybridModal();
     initEfficiencyModal();
     initCfgModal();
     initPreflightModal();
@@ -184,19 +183,8 @@ window.toggleCardRule = toggleCardRule;
 
 // ── Theme Selector ──────────────────────────────────────────────────────────
 function initThemeSelector() {
-    const select = document.getElementById("theme-select");
-    
-    // Set clean white theme active
     localStorage.setItem("bug_detector_theme", "theme-light");
     applyTheme("theme-light");
-    if (select) {
-        select.value = "theme-light";
-        select.addEventListener("change", (e) => {
-            const theme = e.target.value;
-            applyTheme(theme);
-            localStorage.setItem("bug_detector_theme", theme);
-        });
-    }
 }
 
 function applyTheme(themeName) {
@@ -809,7 +797,6 @@ function initSampleButtons() {
     const btnSqli = document.getElementById("btn-sample-sqli");
     const btnRace = document.getElementById("btn-sample-race");
     const btnSec = document.getElementById("btn-sample-secrets");
-    const btnNetlist = document.getElementById("btn-sample-netlist");
 
     const btnSampleAlu = document.getElementById("btn-sample-alu");
     const btnSampleLoop = document.getElementById("btn-sample-loop");
@@ -822,7 +809,6 @@ function initSampleButtons() {
     if (btnSqli) btnSqli.addEventListener("click", () => loadSampleCode("sqli"));
     if (btnRace) btnRace.addEventListener("click", () => loadSampleCode("concurrency"));
     if (btnSec) btnSec.addEventListener("click", () => loadSampleCode("secrets_iac"));
-    if (btnNetlist) btnNetlist.addEventListener("click", () => loadSampleNetlist(SAMPLE_NETLIST_ALU, "alu"));
 
     if (btnSampleAlu) btnSampleAlu.addEventListener("click", () => loadSampleNetlist(SAMPLE_NETLIST_ALU, "alu"));
     if (btnSampleLoop) btnSampleLoop.addEventListener("click", () => loadSampleNetlist(SAMPLE_NETLIST_LOOP, "loop"));
@@ -833,9 +819,6 @@ function initSampleButtons() {
 
     const btnAnalyzeCircuit = document.getElementById("btn-analyze-circuit");
     if (btnAnalyzeCircuit) btnAnalyzeCircuit.addEventListener("click", runCircuitAnalysis);
-
-    const btnExportSarif = document.getElementById("btn-export-sarif");
-    if (btnExportSarif) btnExportSarif.addEventListener("click", exportSarif);
 
     const btnAutofix = document.getElementById("btn-autofix-all");
     if (btnAutofix) btnAutofix.addEventListener("click", runAutofixAll);
@@ -929,34 +912,6 @@ function renderCodeResults(data, sourceCode) {
     if (latencyEl) {
         const lat = window._lastCodeLatencyMs || 0.3;
         latencyEl.textContent = `⚡ ${lat}ms`;
-    }
-
-    // Update Defence Shield Badge
-    const secDefense = data.security_defense_posture || (data.pragmatic_analysis ? data.pragmatic_analysis.security_defense : null);
-    const shieldBadge = document.getElementById("defense-shield-badge");
-    if (shieldBadge && secDefense) {
-        shieldBadge.innerHTML = `<span>🛡️</span> Defence: ${escapeHtml(secDefense.defensive_grade)} (${secDefense.defensive_score}/100)`;
-        shieldBadge.title = `Defensive Posture: ${secDefense.shield_status} · Guards: ${secDefense.defensive_guards_detected}`;
-    }
-
-    // Update CI/CD Quality Gate Pill (Blueprint Section 2 & 5)
-    const qgPill = document.getElementById("quality-gate-pill");
-    if (qgPill) {
-        qgPill.style.display = "none";
-        const qg = data.quality_gate;
-        if (qg && qg.merge_status === "BLOCKED") {
-            qgPill.style.background = "rgba(239, 68, 68, 0.15)";
-            qgPill.style.color = "#dc2626";
-            qgPill.style.borderColor = "#ef4444";
-            qgPill.innerHTML = `<span>🔴</span> PR Merge Blocked (${crit} Critical)`;
-            qgPill.title = qg.reason || "Quality Gate Failed: Critical defects flagged";
-        } else {
-            qgPill.style.background = "rgba(34, 197, 94, 0.15)";
-            qgPill.style.color = "#16a34a";
-            qgPill.style.borderColor = "#22c55e";
-            qgPill.innerHTML = `<span>🟢</span> PR Merge Ready`;
-            qgPill.title = qg ? qg.reason : "Quality Gate Passed: 0 critical vulnerabilities";
-        }
     }
 
     updateCodeFilterCounts(highlights);
@@ -2079,8 +2034,8 @@ window.showToast = showToast;
 
 // ── 2. Unified Workspace Tools & Export Dropdown Menu ────────────────────────
 function initExportDropdown() {
-    const btn = document.getElementById("btn-workspace-tools") || document.getElementById("btn-export-menu");
-    const menu = document.getElementById("workspace-tools-menu") || document.getElementById("export-dropdown-menu");
+    const btn = document.getElementById("btn-workspace-tools");
+    const menu = document.getElementById("workspace-tools-menu");
     if (!btn || !menu) return;
 
     function openMenu() {
@@ -3101,14 +3056,12 @@ function initGlobalShortcuts() {
 
         // Esc: Close any open modal or dropdown smoothly
         if (e.key === "Escape") {
-            ["rules-modal", "cfg-modal", "preflight-modal", "shortcuts-modal", "hybrid-arch-modal", "efficiency-modal"].forEach(id => {
+            ["rules-modal", "cfg-modal", "preflight-modal", "shortcuts-modal", "efficiency-modal"].forEach(id => {
                 const el = document.getElementById(id);
                 if (el && el.style.display === "flex") {
                     smoothCloseModal(el);
                 }
             });
-            const drop = document.getElementById("export-dropdown-menu");
-            if (drop) drop.style.display = "none";
         }
     });
 }
@@ -3166,39 +3119,7 @@ async function runReproTest(btn) {
     }
 }
 
-// ── 8. Hybrid 3-Tier Architecture Modal Controller ──────────────────────────
-function initHybridModal() {
-    const modal = document.getElementById("hybrid-arch-modal");
-    const btnOpen = document.getElementById("btn-header-hybrid-arch");
-    const qgPill = document.getElementById("quality-gate-pill");
-    const btnClose = document.getElementById("btn-close-hybrid-modal");
-    const btnFooterClose = document.getElementById("btn-footer-close-hybrid");
-
-    if (!modal) return;
-
-    function openModal() {
-        modal.style.display = "flex";
-        document.body.style.overflow = "hidden";
-    }
-
-    function closeModal() {
-        smoothCloseModal(modal);
-    }
-
-    if (btnOpen) btnOpen.addEventListener("click", openModal);
-    if (qgPill) qgPill.addEventListener("click", openModal);
-    if (btnClose) btnClose.addEventListener("click", closeModal);
-    if (btnFooterClose) btnFooterClose.addEventListener("click", closeModal);
-
-    modal.addEventListener("click", (e) => {
-        if (e.target === modal) closeModal();
-    });
-
-    window.openHybridModal = openModal;
-    window.closeHybridModal = closeModal;
-}
-
-// ── 9. Hardcore Engine Efficiency Modal & Live Benchmark ─────────────────────
+// ── 8. Hardcore Engine Efficiency Modal & Live Benchmark ─────────────────────
 function initEfficiencyModal() {
     const modal = document.getElementById("efficiency-modal");
     const btnOpen = document.getElementById("btn-header-efficiency");
