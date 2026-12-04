@@ -14,8 +14,8 @@
     <meta name="claudebot" content="noindex, nofollow">
     <meta name="google" content="notranslate, nopagereadaloud">
     <title>AI Bug Detection &amp; Highlighting System</title>
-    <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg?v=45.0">
-    <link rel="stylesheet" href="/static/css/style.css?v=45.0">
+    <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg?v=46.0">
+    <link rel="stylesheet" href="/static/css/style.css?v=46.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -168,24 +168,27 @@
                         <div class="panel-title">
                             <span>📝</span> Source Code Editor
                         </div>
-                        <div class="panel-actions sample-btn-group">
-                            <button id="btn-sample-blank" class="btn btn-secondary btn-sm sample-pill active-sample" title="Write or paste custom source code (Default)">Custom</button>
-                            <button id="btn-sample-py" class="btn btn-secondary btn-sm sample-pill">Python</button>
-                            <button id="btn-sample-c" class="btn btn-secondary btn-sm sample-pill">C / C++</button>
-                            <button id="btn-sample-sqli" class="btn btn-secondary btn-sm sample-pill" title="Load Multi-File Taint &amp; SQLi Attack Vector">Taint / SQLi</button>
-                            <button id="btn-sample-race" class="btn btn-secondary btn-sm sample-pill" title="Load Concurrency &amp; Async Thread Data Race">Concurrency</button>
-                            <button id="btn-sample-secrets" class="btn btn-secondary btn-sm sample-pill" title="Load Leaked API Key &amp; Insecure Dockerfile IaC">Secrets &amp; IaC</button>
+                        <div class="panel-actions">
+                            <span id="code-file-badge" class="file-info-badge" style="display: none;"></span>
                             <button id="btn-open-file" class="btn btn-secondary btn-sm sample-pill" title="Upload source code file (.py, .c, .cpp, .rs, .js)">
                                 <span>📂</span> Open File
                             </button>
                             <input type="file" id="code-file-input" style="display: none;" accept=".py,.c,.cpp,.h,.rs,.js,.ts,.txt">
-                            <span id="code-file-badge" class="file-info-badge" style="display: none;"></span>
                         </div>
+                    </div>
+
+                    <div class="sample-toolbar sample-btn-group">
+                        <button id="btn-sample-blank" class="btn btn-secondary btn-sm sample-pill active-sample" title="Write or paste custom source code (Default)">Custom</button>
+                        <button id="btn-sample-py" class="btn btn-secondary btn-sm sample-pill">Python</button>
+                        <button id="btn-sample-c" class="btn btn-secondary btn-sm sample-pill">C / C++</button>
+                        <button id="btn-sample-sqli" class="btn btn-secondary btn-sm sample-pill" title="Load Multi-File Taint &amp; SQLi Attack Vector">Taint / SQLi</button>
+                        <button id="btn-sample-race" class="btn btn-secondary btn-sm sample-pill" title="Load Concurrency &amp; Async Thread Data Race">Concurrency</button>
+                        <button id="btn-sample-secrets" class="btn btn-secondary btn-sm sample-pill" title="Load Leaked API Key &amp; Insecure Dockerfile IaC">Secrets &amp; IaC</button>
                     </div>
                     
                     <div class="editor-wrapper" id="code-editor-wrapper">
                         <div id="code-gutter" class="line-numbers">1</div>
-                        <textarea id="code-editor" class="code-textarea" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="Paste C, Python, or Rust code here, drag &amp; drop a file, or click any sample button above to load code..."></textarea>
+                        <textarea id="code-editor" class="code-textarea" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="Paste code here, drop a file, or choose a sample above..."></textarea>
                         <div id="code-drop-overlay" class="editor-drop-overlay" style="display: none;">
                             <div class="drop-message">
                                 <span style="font-size: 32px;">📥</span>
@@ -198,7 +201,7 @@
                     <div class="panel-footer">
                         <div class="panel-footer-actions" style="margin-left: auto;">
                             <button id="btn-analyze-code" class="btn btn-primary" title="Shortcut: Ctrl+Enter / Cmd+Enter">
-                                <span>⚡</span> Run Bug Detection <span class="kbd-hint">Ctrl+↵</span>
+                                <span>⚡</span> Run Bug Detection
                             </button>
                         </div>
                     </div>
@@ -210,11 +213,10 @@
                         <div class="panel-title">
                             <span>🎯</span> Detected Bugs &amp; Visual Highlights
                         </div>
-                        <div style="display: flex; align-items: center; gap: 8px;">
-                            <button id="btn-autofix-all" class="btn btn-primary btn-sm" style="background: #15803d; border-color: #166534; font-size: 11px; padding: 4px 10px;" title="Shortcut: Ctrl+Shift+F">
-                                <span>⚡</span> Auto-Fix All Bugs <span class="kbd-hint">Ctrl+⇧+F</span>
+                        <div class="panel-actions">
+                            <button id="btn-autofix-all" class="btn btn-success btn-sm" title="Shortcut: Ctrl+Shift+F">
+                                <span>⚡</span> Auto-Fix All Bugs
                             </button>
-                            <span style="font-size: 11px; color: var(--text-dim); text-transform: uppercase; font-weight: 600;">LSP &amp; SARIF</span>
                         </div>
                     </div>
 
@@ -257,7 +259,7 @@
                         </div>
                         <div class="diag-sort-wrapper">
                             <select id="sort-code-select" class="diag-sort-select">
-                                <option value="priority">Sort: Hybrid Priority (R-Total) ▾</option>
+                                <option value="priority">Sort: Hybrid Priority (R-Total)</option>
                                 <option value="line_asc">Sort: Line (1 → N)</option>
                                 <option value="line_desc">Sort: Line (N → 1)</option>
                                 <option value="severity">Sort: Severity (High → Low)</option>
@@ -288,23 +290,25 @@
                         <div class="panel-title">
                             <span>📐</span> Netlist Console
                         </div>
-                        <div class="panel-actions sample-btn-group">
-                            <button id="btn-sample-netlist-blank" class="btn btn-secondary btn-sm sample-pill active-sample" title="Write or paste custom netlist JSON (Default)">Custom</button>
-                            <button id="btn-sample-alu" class="btn btn-secondary btn-sm sample-pill" title="Load ALU Pipeline (STA Slack Violation &amp; Asynchronous CDC Crossing)">ALU Pipeline (STA/CDC)</button>
-                            <button id="btn-sample-loop" class="btn btn-secondary btn-sm sample-pill" title="Load Sequential Logic (Combinational Feedback Loop &amp; Floating Net ERC)">Sequential Loop (ERC)</button>
-                            <button id="btn-sample-spice" class="btn btn-secondary btn-sm sample-pill" title="Load SPICE Power IR-Drop Voltage Droop &amp; Hardware Trojan Test Port">SPICE Power &amp; Security</button>
+                        <div class="panel-actions">
+                            <span id="netlist-file-badge" class="file-info-badge" style="display: none;"></span>
                             <button id="btn-open-netlist" class="btn btn-secondary btn-sm sample-pill" title="Upload elaborated netlist JSON (.json, .sp, .v)">
                                 <span>📂</span> Open Netlist
                             </button>
                             <input type="file" id="netlist-file-input" style="display: none;" accept=".json,.sp,.v,.sv,.txt">
-                            <span id="netlist-file-badge" class="file-info-badge" style="display: none;"></span>
                         </div>
-            
+                    </div>
+
+                    <div class="sample-toolbar sample-btn-group">
+                        <button id="btn-sample-netlist-blank" class="btn btn-secondary btn-sm sample-pill active-sample" title="Write or paste custom netlist JSON (Default)">Custom</button>
+                        <button id="btn-sample-alu" class="btn btn-secondary btn-sm sample-pill" title="Load ALU Pipeline (STA Slack Violation &amp; Asynchronous CDC Crossing)">ALU Pipeline (STA/CDC)</button>
+                        <button id="btn-sample-loop" class="btn btn-secondary btn-sm sample-pill" title="Load Sequential Logic (Combinational Feedback Loop &amp; Floating Net ERC)">Sequential Loop (ERC)</button>
+                        <button id="btn-sample-spice" class="btn btn-secondary btn-sm sample-pill" title="Load SPICE Power IR-Drop Voltage Droop &amp; Hardware Trojan Test Port">SPICE Power &amp; Security</button>
                     </div>
 
                     <div class="editor-wrapper" id="netlist-editor-wrapper">
                         <div id="netlist-gutter" class="line-numbers">1</div>
-                        <textarea id="netlist-editor" class="code-textarea" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="Paste elaborated netlist JSON here, drag &amp; drop a netlist, or click any sample button above to load..."></textarea>
+                        <textarea id="netlist-editor" class="code-textarea" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="Paste netlist JSON here, drop a file, or choose a sample above..."></textarea>
                         <div id="netlist-drop-overlay" class="editor-drop-overlay" style="display: none;">
                             <div class="drop-message">
                                 <span style="font-size: 32px;">📥</span>
@@ -315,10 +319,9 @@
                     </div>
 
                     <div class="panel-footer">
-                        <span class="panel-footer-hint">Supported: Setup/Hold Slack (STA), Clock Domain Crossing (CDC), Floating Pins, Power Drop</span>
-                        <div class="panel-footer-actions">
+                        <div class="panel-footer-actions" style="margin-left: auto;">
                             <button id="btn-analyze-circuit" class="btn btn-primary" title="Shortcut: Ctrl+Enter / Cmd+Enter">
-                                <span>⚡</span> Verify Circuit Netlist <span class="kbd-hint">Ctrl+↵</span>
+                                <span>⚡</span> Verify Circuit Netlist
                             </button>
                         </div>
                     </div>
@@ -330,11 +333,10 @@
                         <div class="panel-title">
                             <span>🔬</span> 4-View Synchronized Cross-Probe
                         </div>
-                        <div style="display: flex; align-items: center; gap: 8px;">
-                            <button id="btn-autofix-circuit" class="btn btn-primary btn-sm" style="background: #15803d; border-color: #166534; font-size: 11px; padding: 4px 10px;" title="Shortcut: Ctrl+Shift+F">
-                                <span>⚡</span> Auto-Remediate Circuit <span class="kbd-hint">Ctrl+⇧+F</span>
+                        <div class="panel-actions">
+                            <button id="btn-autofix-circuit" class="btn btn-success btn-sm" title="Shortcut: Ctrl+Shift+F">
+                                <span>⚡</span> Auto-Remediate Circuit
                             </button>
-                            <span style="font-size: 11px; color: var(--text-dim); text-transform: uppercase; font-weight: 600;">RTL + Schematic + VCD + GDSII</span>
                         </div>
                     </div>
 
@@ -376,7 +378,7 @@
                         </div>
                         <div class="diag-sort-wrapper">
                             <select id="sort-circ-select" class="diag-sort-select">
-                                <option value="priority">Sort: Hybrid Priority (R-Total) ▾</option>
+                                <option value="priority">Sort: Hybrid Priority (R-Total)</option>
                                 <option value="slack_asc">Sort: Worst Slack First</option>
                                 <option value="severity">Sort: Severity (Critical First)</option>
                             </select>
@@ -759,6 +761,6 @@
     <!-- Floating Toast Notifications -->
     <div id="toast-container" class="toast-container"></div>
 
-    <script src="/static/js/app.js?v=45.0"></script>
+    <script src="/static/js/app.js?v=46.0"></script>
 </body>
 </html>
