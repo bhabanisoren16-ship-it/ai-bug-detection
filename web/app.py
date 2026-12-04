@@ -124,6 +124,25 @@ _MUTABLE_PARAM_RE = re.compile(r'(\w+)\s*=\s*\[\]')
 
 _ALLOWED_HTTP_METHODS = frozenset({"GET", "POST", "HEAD", "OPTIONS"})
 _DISALLOWED_HTTP_METHODS = frozenset({"TRACE", "TRACK", "CONNECT"})
+_TRUSTED_ORIGIN_RE = re.compile(
+    r"^(?:https://ai-bugdetection\.vercel\.app|https://ai-bug-detection[a-z0-9-]*\.vercel\.app|https?://(?:localhost|127\.0\.0\.1)(?::\d+)?)$"
+)
+_HOST_HEADER_VALID_RE = re.compile(r"^[A-Za-z0-9.\-:\[\]]+$")
+_HEADER_ATTACK_SIGNATURES = (
+    "${jndi:", "${env:", "${sys:", "${java:", "${lower:", "${upper:",
+    "<script", "javascript:", "\r", "\n", "\x00",
+)
+_MAX_SOURCE_CHARS = 512 * 1024
+_MAX_HIGHLIGHTS = 500
+
+
+def _sanitize_markdown_cell(value: Any) -> str:
+    """Escape Markdown table delimiters and neutralize spreadsheet/script formula injection."""
+    text = str(value if value is not None else "")
+    text = text.replace("|", "\\|").replace("\r", " ").replace("\n", " ").replace("<", "&lt;").replace(">", "&gt;")
+    if text and text[0] in ("=", "+", "-", "@", "\t"):
+        text = "'" + text
+    return text
 
 
 def _multi_unquote(value: str, passes: int = 3) -> str:
@@ -243,6 +262,66 @@ def enforce_google_defense_policies():
             "status_code": 405,
             "shield_status": "METHOD_BLOCKED",
         }), 405
+
+    # -0.8. Host Header Poisoning & Malicious HTTP Header Inspection
+    host_val = request.headers.get("Host", "")
+    fwd_host_val = request.headers.get("X-Forwarded-Host", "")
+    if (host_val and not _HOST_HEADER_VALID_RE.match(host_val)) or (
+        fwd_host_val and not _HOST_HEADER_VALID_RE.match(fwd_host_val)
+    ):
+        google_rate_limiter.record_violation(client_ip)
+        return jsonify({
+            "error": {
+                "code": 400,
+                "message": "Invalid Host header detected under Zero-Trust Host Defense.",
+                "status": "INVALID_ARGUMENT",
+            },
+            "status_code": 400,
+            "shield_status": "HOST_HEADER_POISONING_BLOCKED",
+        }), 400
+
+    for hdr_name in ("Referer", "Cookie", "X-Forwarded-For", "Accept", "Authorization"):
+        hdr_val = request.headers.get(hdr_name, "")
+        if hdr_val:
+            hdr_lower = _multi_unquote(hdr_val.lower(), passes=2)
+            if any(sig in hdr_lower or sig in hdr_val.lower() for sig in _HEADER_ATTACK_SIGNATURES):
+                google_rate_limiter.record_violation(client_ip)
+                return jsonify({
+                    "error": {
+                        "code": 403,
+                        "message": f"Access Denied: Malicious payload detected in HTTP {hdr_name} header.",
+                        "status": "PERMISSION_DENIED",
+                    },
+                    "status_code": 403,
+                    "shield_status": "MALICIOUS_HEADER_BLOCKED",
+                }), 403
+
+    # -0.7. Zero-Trust Cross-Site / Origin Guard on state-changing POST /api/* calls
+    if request.method == "POST" and request.path.startswith("/api/"):
+        sec_fetch_site = request.headers.get("Sec-Fetch-Site", "").strip().lower()
+        if sec_fetch_site == "cross-site":
+            google_rate_limiter.record_violation(client_ip)
+            return jsonify({
+                "error": {
+                    "code": 403,
+                    "message": "Access Denied: Cross-site API requests are blocked under Zero-Trust CSRF policy.",
+                    "status": "PERMISSION_DENIED",
+                },
+                "status_code": 403,
+                "shield_status": "CROSS_SITE_REQUEST_BLOCKED",
+            }), 403
+        req_origin = request.headers.get("Origin", "").strip()
+        if req_origin and not _TRUSTED_ORIGIN_RE.match(req_origin):
+            google_rate_limiter.record_violation(client_ip)
+            return jsonify({
+                "error": {
+                    "code": 403,
+                    "message": "Access Denied: Request Origin is not authorized to invoke this API.",
+                    "status": "PERMISSION_DENIED",
+                },
+                "status_code": 403,
+                "shield_status": "UNTRUSTED_ORIGIN_BLOCKED",
+            }), 403
 
     # -0.5. Repeat-Offender Auto-Quarantine (disabled during unit tests)
     if not app.config.get("TESTING", False) and google_rate_limiter.is_quarantined(client_ip):
@@ -418,6 +497,51 @@ def enforce_google_defense_policies():
                 "status_code": 400,
             }), 400
 
+        # 5. Strict JSON Root Schema & Type Validation (reject JSON arrays/scalars on object APIs)
+        parsed = request.get_json(silent=True)
+        if parsed is None or not isinstance(parsed, dict):
+            return jsonify({
+                "error": {
+                    "code": 400,
+                    "message": "Malformed payload: Request body must be a valid JSON object.",
+                    "status": "INVALID_ARGUMENT",
+                },
+                "status_code": 400,
+                "shield_status": "INVALID_JSON_SCHEMA",
+            }), 400
+        if "source_code" in parsed:
+            if not isinstance(parsed["source_code"], str):
+                return jsonify({
+                    "error": {
+                        "code": 400,
+                        "message": "Invalid schema: 'source_code' must be a string.",
+                        "status": "INVALID_ARGUMENT",
+                    },
+                    "status_code": 400,
+                    "shield_status": "INVALID_JSON_SCHEMA",
+                }), 400
+            if len(parsed["source_code"]) > _MAX_SOURCE_CHARS:
+                return jsonify({
+                    "error": {
+                        "code": 413,
+                        "message": "Payload exceeds maximum allowed source code length (512 KB).",
+                        "status": "RESOURCE_EXHAUSTED",
+                    },
+                    "status_code": 413,
+                    "shield_status": "PAYLOAD_SIZE_EXCEEDED",
+                }), 413
+        if "highlights" in parsed:
+            if not isinstance(parsed["highlights"], list) or len(parsed["highlights"]) > _MAX_HIGHLIGHTS:
+                return jsonify({
+                    "error": {
+                        "code": 400,
+                        "message": f"Invalid schema: 'highlights' must be an array with at most {_MAX_HIGHLIGHTS} items.",
+                        "status": "INVALID_ARGUMENT",
+                    },
+                    "status_code": 400,
+                    "shield_status": "INVALID_JSON_SCHEMA",
+                }), 400
+
     return None
 
 
@@ -471,10 +595,11 @@ def apply_security_defence_headers(response):
 
     # Google Zero-Trust Hardware & Browser Permissions Lockout
     response.headers["Permissions-Policy"] = (
-        "accelerometer=(), autoplay=(), camera=(), encrypted-media=(), "
-        "fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), "
-        "microphone=(), midi=(), payment=(), picture-in-picture=(), usb=(), "
-        "interest-cohort=(), screen-wake-lock=(), serial=(), web-share=()"
+        "accelerometer=(), autoplay=(), bluetooth=(), camera=(), encrypted-media=(), "
+        "fullscreen=(), geolocation=(), gyroscope=(), hid=(), idle-detection=(), "
+        "local-fonts=(), magnetometer=(), microphone=(), midi=(), payment=(), "
+        "picture-in-picture=(), usb=(), interest-cohort=(), screen-wake-lock=(), "
+        "serial=(), web-share=(), xr-spatial-tracking=()"
     )
 
     # Google Strict Content Security Policy with HTTPS upgrade & form-action enforcement
@@ -543,6 +668,33 @@ def rate_limit_exceeded(error):
         },
         "status_code": 429,
     }), 429
+
+
+@app.errorhandler(404)
+def not_found_handler(error):
+    """Sanitized 404 handler suppressing framework path fingerprinting."""
+    return jsonify({
+        "error": {
+            "code": 404,
+            "message": "Resource not found.",
+            "status": "NOT_FOUND",
+        },
+        "status_code": 404,
+    }), 404
+
+
+@app.errorhandler(405)
+def method_not_allowed_handler(error):
+    """Sanitized 405 handler enforcing strict HTTP verb boundaries."""
+    return jsonify({
+        "error": {
+            "code": 405,
+            "message": "Method Not Allowed.",
+            "status": "PERMISSION_DENIED",
+        },
+        "status_code": 405,
+        "shield_status": "METHOD_BLOCKED",
+    }), 405
 
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -2601,15 +2753,17 @@ def export_audit_report():
         ]
 
         for idx, h in enumerate(highlights, 1):
-            rid = h.get("rule_id", "N/A")
-            cat = h.get("category", "General Defect")
-            sev = h.get("severity", "WARNING")
+            if not isinstance(h, dict):
+                continue
+            rid = _sanitize_markdown_cell(h.get("rule_id", "N/A"))
+            cat = _sanitize_markdown_cell(h.get("category", "General Defect"))
+            sev = _sanitize_markdown_cell(h.get("severity", "WARNING"))
             line = h.get("code_span", {}).get("start_line", h.get("line", "N/A")) if isinstance(h.get("code_span"), dict) else h.get("line", "N/A")
-            loc = f"Line {line}" if line != "N/A" else h.get("net", "Circuit Net")
-            scores = h.get("scores", {})
+            loc = _sanitize_markdown_cell(f"Line {line}" if line != "N/A" else h.get("net", "Circuit Net"))
+            scores = h.get("scores", {}) if isinstance(h.get("scores"), dict) else {}
             rtot = scores.get("r_total", scores.get("R_total", "N/A"))
-            rtot_str = f"{rtot:.3f}" if isinstance(rtot, (int, float)) else str(rtot)
-            agans = h.get("agans_badge", h.get("agans_rule", "Rule 4: Divide & Conquer"))
+            rtot_str = f"{rtot:.3f}" if isinstance(rtot, (int, float)) else _sanitize_markdown_cell(str(rtot))
+            agans = _sanitize_markdown_cell(h.get("agans_badge", h.get("agans_rule", "Rule 4: Divide & Conquer")))
             md_lines.append(f"| {idx} | `{rid}` | **{cat}** | `{sev}` | `{loc}` | **`{rtot_str}`** | {agans} |")
 
         md_lines.extend([
@@ -2621,22 +2775,24 @@ def export_audit_report():
         ])
 
         for idx, h in enumerate(highlights, 1):
-            rid = h.get("rule_id", "N/A")
-            msg = h.get("message", "No message provided")
-            agans_mantra = h.get("agans_mantra", "Narrow the search space and verify contracts.")
+            if not isinstance(h, dict):
+                continue
+            rid = _sanitize_markdown_cell(h.get("rule_id", "N/A"))
+            msg = _sanitize_markdown_cell(h.get("message", "No message provided"))
+            agans_mantra = _sanitize_markdown_cell(h.get("agans_mantra", "Narrow the search space and verify contracts."))
             md_lines.append(f"### {idx}. Defect `{rid}`: {msg}")
             md_lines.append(f"> 💡 **Agans Debugging Maxim:** *\"{agans_mantra}\"*")
             md_lines.append("")
 
             # Causal trace
             traces = h.get("causal_trace", [])
-            if traces:
+            if isinstance(traces, list) and traces:
                 md_lines.append("**Causal Execution Trail:**")
                 for st in traces:
                     if isinstance(st, dict):
-                        s_idx = st.get("step_index", st.get("step", 1))
-                        s_lbl = st.get("label", st.get("event", "Event"))
-                        s_ln = st.get("line", st.get("ln", "N/A"))
+                        s_idx = _sanitize_markdown_cell(st.get("step_index", st.get("step", 1)))
+                        s_lbl = _sanitize_markdown_cell(st.get("label", st.get("event", "Event")))
+                        s_ln = _sanitize_markdown_cell(st.get("line", st.get("ln", "N/A")))
                         md_lines.append(f"- `Step {s_idx}` (L{s_ln}): {s_lbl}")
                 md_lines.append("")
 

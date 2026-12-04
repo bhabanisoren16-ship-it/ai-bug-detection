@@ -2030,7 +2030,7 @@ async function exportSarif() {
 }
 
 function escapeHtml(text) {
-    if (!text) return "";
+    if (text === null || text === undefined) return "";
     return String(text)
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
@@ -2038,6 +2038,13 @@ function escapeHtml(text) {
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#039;");
 }
+try {
+    Object.defineProperty(window, "escapeHtml", {
+        value: escapeHtml,
+        writable: false,
+        configurable: false
+    });
+} catch (e) {}
 
 // ══════════════════════════════════════════════════════════════════════════════
 // ADVANCED FEATURES: GRAPH IR, PRE-FLIGHT TRACER, EXPORTERS, FILTERS & HOTKEYS
@@ -3130,10 +3137,12 @@ async function runReproTest(btn) {
         if (outBox) {
             const pass = data.exit_code === 0;
             const logColor = pass ? "#10b981" : "#ef4444";
+            const safeExit = escapeHtml(data.exit_code ?? 0);
+            const safeDur = Number(data.duration_ms) || 12;
             outBox.innerHTML = `
                 <div style="font-weight: 700; color: ${logColor}; margin-bottom: 4px;">
-                    ${pass ? "✅ Repro Test Executed (Defect Proven in Isolated MicroVM)" : "⚠️ Test Finished with Exit Code " + data.exit_code}
-                    <span style="font-size: 11px; opacity: 0.8; font-weight: normal; margin-left: 8px;">Duration: ${data.duration_ms || 12} ms · Sandboxed</span>
+                    ${pass ? "✅ Repro Test Executed (Defect Proven in Isolated MicroVM)" : "⚠️ Test Finished with Exit Code " + safeExit}
+                    <span style="font-size: 11px; opacity: 0.8; font-weight: normal; margin-left: 8px;">Duration: ${safeDur} ms · Sandboxed</span>
                 </div>
                 <pre style="margin: 0; font-family: monospace; font-size: 11px; white-space: pre-wrap; color: #334155;">${escapeHtml(data.stdout || data.output || "Test executed.")}</pre>
             `;
